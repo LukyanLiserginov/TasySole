@@ -1,0 +1,28 @@
+Ваши шаги:
+1. Положите картридж (main.tsrc, levels/, atlases/, logic/) в cartridge (или в свою папку — тогда см. пункт 3).
+2. PowerShell:
+powershell
+Copy
+$env:PATH = "C:\emsdk;C:\emsdk\upstream\emscripten;C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja;" + $env:PATH
+Set-Location C:\Users\LKN4K_NB\Documents\TasySole
+cmake --build build-web
+3. Если картридж в другой папке — сначала переконфигурируйте:
+powershell
+Copy
+emcmake -S . -B build-web -G Ninja -DTASYSOLE_CARTRIDGE_DIR=<ваша_папка>
+cmake --build build-web
+4. Проверка (не обязательно, но полезно):
+powershell
+Copy
+powershell -ExecutionPolicy Bypass -File tools\web_smoke.ps1
+PASS = консоль чистая + canvas не-чёрный.
+5. Пакет для itch.io:
+powershell
+Copy
+$stage = "dist\zipstage"; Remove-Item $stage -Recurse -Force
+New-Item -ItemType Directory $stage | Out-Null
+Copy-Item build-web\index.html, build-web\index.js, build-web\index.wasm, build-web\index.data $stage
+Compress-Archive -Path "$stage\*" -DestinationPath dist\tasysole-web.zip -Force
+Remove-Item $stage -Recurse -Force
+dist\tasysole-web.zip — 4 файла в корне, это и есть itch-архив.
+Единственный грабли: если правите web\shell.html или что-то в src\ — сначала Remove-Item build-web\index.*, затем сборка (ninja не отслеживает --shell-file).

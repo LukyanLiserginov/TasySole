@@ -1,0 +1,259 @@
+# TasySole — меню и диалоги (Phase 5c-6).
+# Фрагмент .tsinc: код конкатенируется в один модуль с корнем.
+
+__code__
+// Меню и диалоги: стартовое, опции (громкость), пауза, смерть, NPC-диалог.
+// Управление: выбор — BTN_UP вверх / BTN_DOWN вниз (по кругу),
+// подтверждение — BTN_A (Z),
+// громкость в опциях — BTN_LEFT/BTN_RIGHT (шаг 5%).
+// Стрелка выбора — спрайт arrow (AtlasTile("arrow", 1)).
+//
+// Глобалы состояния (mode, menuSel, dialogSel, pauseSel, deadSel, optSel,
+// optionsReturnMode, playerHp, musicVol, sfxVol) объявлены в корне
+// main.tsrc; модуль один, поэтому они видны здесь.
+
+// Пункт меню/диалога по центру; если selected — жёлтый и со стрелкой
+// слева, иначе — синий (неактивный).
+void DrawMenuItem(string text, bool selected, int y)
+{
+    int x = (320 - TextWidth(text, 1)) / 2;
+    if (selected)
+    {
+        DrawText(text, x, y, PaletteColor(4));
+        DrawSpriteScaled(AtlasTile("arrow", 1), x - 12, y, 1);
+    }
+    else
+        DrawText(text, x, y, PaletteColor(9));
+}
+
+// Ползунок громкости: подпись слева, полоса как cooldown при выстреле
+// (фон синий, заполнение жёлтое), значение справа.
+void DrawSlider(string label, int value, bool selected, int y)
+{
+    int col = selected ? PaletteColor(4) : PaletteColor(9);
+    DrawText(label, 16, y, col);
+    DrawRect(100, y + 1, 120, 6, PaletteColor(9));
+    DrawRect(100, y + 1, value, 6, PaletteColor(4));
+    DrawText("" + value + "%", 226, y, col);
+}
+
+void drawMenu()
+{
+    SetMinimap(false);
+    DrawRect(0, 0, 320, 200, 0x99000000);
+    DrawTextScaled("TASYSOLE", (320 - TextWidth("TASYSOLE", 2)) / 2, 24, 2,
+                    PaletteColor(12));
+    DrawMenuItem("СТАРТ ИГРЫ", menuSel == 0, 84);
+    DrawMenuItem("ОПЦИИ", menuSel == 1, 100);
+    DrawText("Z — подтвердить", 4, 180, PaletteColor(12));
+}
+
+// Опции: громкость музыки и звуков. Вход из стартового меню или из паузы;
+// пункт НАЗАД возвращает в режим, откуда вошли (optionsReturnMode).
+void drawOptions()
+{
+    SetMinimap(false);
+    DrawRect(0, 0, 320, 200, 0x99000000);
+    DrawTextScaled("ОПЦИИ", (320 - TextWidth("ОПЦИИ", 2)) / 2, 24, 2,
+                    PaletteColor(12));
+    DrawSlider("МУЗЫКА", musicVol, optSel == 0, 70);
+    DrawSlider("ЗВУКИ", sfxVol, optSel == 1, 96);
+    DrawMenuItem("НАЗАД", optSel == 2, 122);
+    DrawText("Z — подтвердить  ←/→ — громкость", 4, 180, PaletteColor(12));
+}
+
+// Пауза: мир за затемнением; сохранение/загрузка пока без реализации.
+void drawPause()
+{
+    SetMinimap(false);
+    DrawRect(0, 0, 320, 200, 0x99000000);
+    DrawTextScaled("ПАУЗА", (320 - TextWidth("ПАУЗА", 2)) / 2, 24, 2,
+                    PaletteColor(12));
+    DrawMenuItem("ПРОДОЛЖИТЬ", pauseSel == 0, 72);
+    DrawMenuItem("СОХРАНИТЬ", pauseSel == 1, 88);
+    DrawMenuItem("ЗАГРУЗИТЬ", pauseSel == 2, 104);
+    DrawMenuItem("ОПЦИИ", pauseSel == 3, 120);
+    DrawText("Z — подтвердить", 4, 180, PaletteColor(12));
+}
+
+// Смерть: НАЧАТЬ СНОВА — перезапуск уровня, ЗАГРУЗИТЬ — пока без реализации.
+void drawDead()
+{
+    SetMinimap(false);
+    DrawRect(0, 0, 320, 200, 0x99000000);
+    DrawTextScaled("ВЫ ПОГИБЛИ", (320 - TextWidth("ВЫ ПОГИБЛИ", 2)) / 2, 24, 2,
+                    PaletteColor(8));
+    DrawMenuItem("НАЧАТЬ СНОВА", deadSel == 0, 84);
+    DrawMenuItem("ЗАГРУЗИТЬ", deadSel == 1, 100);
+    DrawText("Z — подтвердить", 4, 180, PaletteColor(12));
+}
+
+// NPC-диалог (Phase 5c-5b): нижняя половина экрана затемнена,
+// текст по центру, выбор — по кругу.
+void drawDialog()
+{
+    SetMinimap(true);
+    DrawRect(0, 100, 320, 100, 0x99000000);
+    DrawText("привет, я NPC", (320 - TextWidth("привет, я NPC", 1)) / 2,
+             108, PaletteColor(12));
+    DrawMenuItem("Выбор1", dialogSel == 0, 130);
+    DrawMenuItem("Выбор2", dialogSel == 1, 146);
+    DrawText("Z — подтвердить", 4, 180, PaletteColor(12));
+}
+
+void updateMenu()
+{
+    if (IsButtonPressed(BTN_UP))
+    {
+        menuSel = (menuSel + 2 - 1) % 2; // ВВЕРХ — на пункт назад (по кругу)
+        PlaySound(sMenu);
+    }
+    else if (IsButtonPressed(BTN_DOWN))
+    {
+        menuSel = (menuSel + 1) % 2; // ВНИЗ — на пункт вперёд (по кругу)
+        PlaySound(sMenu);
+    }
+    if (IsButtonPressed(BTN_A))
+    {
+        PlaySound(sSelect);
+        if (menuSel == 0)
+            startGame();
+        else
+        {
+            optionsReturnMode = MODE_MENU;
+            mode = MODE_OPTIONS;
+        }
+    }
+}
+
+// Опции: ползунки громкости (BTN_LEFT/BTN_RIGHT, шаг 5%) и НАЗАД.
+void updateOptions()
+{
+    if (IsButtonPressed(BTN_UP))
+    {
+        optSel = (optSel + 3 - 1) % 3; // ВВЕРХ — на пункт назад (по кругу)
+        PlaySound(sMenu);
+    }
+    else if (IsButtonPressed(BTN_DOWN))
+    {
+        optSel = (optSel + 1) % 3; // ВНИЗ — на пункт вперёд (по кругу)
+        PlaySound(sMenu);
+    }
+    if (optSel == 0 && (IsButtonPressed(BTN_LEFT) || IsButtonPressed(BTN_RIGHT)))
+    {
+        musicVol = musicVol + (IsButtonPressed(BTN_RIGHT) ? 5 : -5);
+        if (musicVol < 0)
+            musicVol = 0;
+        if (musicVol > 100)
+            musicVol = 100;
+        SetMusicVolume(musicVol / 100.0);
+        PlaySound(sMenu);
+    }
+    else if (optSel == 1 &&
+             (IsButtonPressed(BTN_LEFT) || IsButtonPressed(BTN_RIGHT)))
+    {
+        sfxVol = sfxVol + (IsButtonPressed(BTN_RIGHT) ? 5 : -5);
+        if (sfxVol < 0)
+            sfxVol = 0;
+        if (sfxVol > 100)
+            sfxVol = 100;
+        SetSfxVolume(sfxVol / 100.0);
+        PlaySound(sMenu);
+    }
+    if (IsButtonPressed(BTN_A))
+    {
+        PlaySound(sSelect);
+        mode = optionsReturnMode;
+        // Из стартового меню музыка "menu" была остановлена — включаем снова.
+        // Из паузы dungeon-музыка не останавливалась — ничего не менять.
+        if (mode == MODE_MENU)
+            PlayMusic("menu");
+    }
+}
+
+void updatePause()
+{
+    if (IsButtonPressed(BTN_UP))
+    {
+        pauseSel = (pauseSel + 4 - 1) % 4; // ВВЕРХ — на пункт назад (по кругу)
+        PlaySound(sMenu);
+    }
+    else if (IsButtonPressed(BTN_DOWN))
+    {
+        pauseSel = (pauseSel + 1) % 4; // ВНИЗ — на пункт вперёд (по кругу)
+        PlaySound(sMenu);
+    }
+    if (IsButtonPressed(BTN_A))
+    {
+        PlaySound(sSelect);
+        if (pauseSel == 0)
+            mode = MODE_PLAY;
+        else if (pauseSel == 1)
+            Print("сохранение пока не реализовано");
+        else if (pauseSel == 2)
+            Print("загрузка пока не реализована");
+        else
+        {
+            optionsReturnMode = MODE_PAUSE;
+            mode = MODE_OPTIONS;
+        }
+    }
+}
+
+// Перезапуск текущего уровня: LoadLevel перечитывает .tslvl и spawn,
+// глобалы скрипта сбрасываются вручную.
+void restartGame()
+{
+    string lvl = GetLevelName();
+    if (lvl != "")
+        LoadLevel(lvl);
+    hasKey = false;
+    playerHp = 100.0;
+    reloadLeft = 0.0;
+    animT = -1.0;
+    mode = MODE_PLAY;
+    PlayMusic("dungeon");
+}
+
+void updateDead()
+{
+    if (IsButtonPressed(BTN_UP))
+    {
+        deadSel = (deadSel + 2 - 1) % 2; // ВВЕРХ — на пункт назад (по кругу)
+        PlaySound(sMenu);
+    }
+    else if (IsButtonPressed(BTN_DOWN))
+    {
+        deadSel = (deadSel + 1) % 2; // ВНИЗ — на пункт вперёд (по кругу)
+        PlaySound(sMenu);
+    }
+    if (IsButtonPressed(BTN_A))
+    {
+        PlaySound(sSelect);
+        if (deadSel == 0)
+            restartGame();
+        else
+            Print("загрузка пока не реализована");
+    }
+}
+
+// NPC-диалог (Phase 5c-5b): выбор по кругу, подтвердить — BTN_A (Z).
+// Каждая кнопка отправляет своё нажатие в консоль (Print) и закрывает
+// диалог: управление возвращается к передвижению игрока.
+void updateDialog()
+{
+    if (IsButtonPressed(BTN_UP))
+    {
+        dialogSel = (dialogSel + 2 - 1) % 2; // ВВЕРХ — на пункт назад (по кругу)
+    }
+    else if (IsButtonPressed(BTN_DOWN))
+    {
+        dialogSel = (dialogSel + 1) % 2; // ВНИЗ — на пункт вперёд (по кругу)
+    }
+    if (IsButtonPressed(BTN_A))
+    {
+        PlaySound(sSelect);
+        Print(dialogSel == 0 ? "npc choice: Выбор1" : "npc choice: Выбор2");
+        mode = MODE_PLAY;
+    }
+}

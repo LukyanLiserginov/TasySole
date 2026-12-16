@@ -1,0 +1,68 @@
+# Build outputs and artifacts
+build*/
+dist/
+tmp/
+Testing/Temporary/
+*.obj
+*.o
+*.wasm
+*.exe
+*.dll
+*.lib
+*.a
+*.log
+*.tsrc.tmp
+
+# Generated JS modules / test scratch files in root
+_m*.js
+_m*.wasm
+_m*.cpp
+_m2.cpp
+_m3.cpp
+_m4.cpp
+_m5.js
+_m6.js
+_t.c
+_t.cpp
+_t.js
+_t.wasm
+_inspect.js
+
+# Runtime logs / dumps
+as_log.txt
+atlas_dump.txt
+frame_dump.txt
+live_ingame.txt
+live_menu.txt
+headless_out.txt
+game_stdout.txt
+game_stderr.txt
+smoke_err.txt
+run_check_stdout.log
+run_check_stderr.log
+screenshot_check.png
+screenshot_ingame.png
+screen_shot.png
+sandbox_loop.tsrc
+sandbox_mem.tsrc
+sandbox_rec.tsrc
+sandbox_small.tsrc
+main.tsrc.bak
+
+# Legacy/unused assets folder (replaced by cartridge/atlases/atlas.png)
+assets/
+
+# Vendored archives (sources kept, zips not needed)
+third_party/*.zip
+
+# Compiled tools binaries
+tools/*.exe
+
+# Vendored doc/sample trees not needed to build
+third_party/angelscript/src/sdk/docs/
+third_party/angelscript/src/sdk/samples/
+
+# Debug/agent capture utilities (not part of the project)
+tools/capclient.cs
+tools/dump.cs
+tools/shot.cs

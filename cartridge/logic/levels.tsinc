@@ -1,0 +1,24 @@
+# TasySole — переходы между уровнями (Phase 5c-4).
+# Фрагмент .tsinc: код конкатенируется в один модуль с корнем.
+
+__code__
+// Переход: X (BTN_B) рядом с exit (< 1.0) — LoadLevel(next).
+// LoadLevel НЕ пересобирает модуль: глобальные переменные скрипта
+// (hasKey, hp/ammo) сохраняются между уровнями (steps.md §6).
+void CheckLevelExit(float px, float py)
+{
+    int exit = FindFirstType("exit");
+    if (exit <= 0)
+        return;
+    float ex, ey;
+    GetEntityPos(exit, ex, ey);
+    float ddx = px - ex;
+    float ddy = py - ey;
+    if (ddx * ddx + ddy * ddy < 1.0)
+    {
+        string next = (GetLevelName() == "level1") ? "level2" : "level1";
+        Print("level: " + next);
+        PlaySound(sDoor); // переход между уровнями (шаг 6a)
+        LoadLevel(next);
+    }
+}

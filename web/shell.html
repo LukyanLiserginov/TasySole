@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TasySole</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: #101014; }
+  body {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-family: monospace; color: #ddd;
+  }
+  #progressbar { width: 240px; height: 8px; border: 1px solid #555; margin-bottom: 6px; }
+  #status { margin-bottom: 6px; min-height: 1em; }
+  #wrap { position: relative; width: min(96vw, 153vh); }
+  canvas {
+    display: block; width: 100%; height: auto;
+    background: #000; outline: none; cursor: pointer;
+    image-rendering: pixelated;
+  }
+  #overlay {
+    position: absolute; inset: 0; display: flex; align-items: center;
+    justify-content: center; background: rgba(0,0,0,0.72);
+    color: #fff; font-size: 14px; cursor: pointer;
+  }
+  #fsbtn {
+    margin-top: 8px; padding: 4px 12px; background: #2a2a30; color: #ddd;
+    border: 1px solid #666; cursor: pointer; font-family: monospace;
+  }
+  #error { margin-top: 8px; min-height: 1em; color: #f88; }
+</style>
+</head>
+<body>
+<div id="progressbar"></div>
+<div id="status">Загрузка…</div>
+<div id="wrap">
+  <canvas id="canvas" width="320" height="200" tabindex="1"></canvas>
+  <div id="overlay">Клик — играть</div>
+</div>
+<button id="fsbtn">Во весь экран</button>
+<div id="error"></div>
+<!-- Module ДО сгенерированного JS: emscripten подхватывает глобальный
+     объект Module как конфигурацию (onRuntimeInitialized и т.п.). -->
+<script>
+var Module = {
+  // Глю SDL/emscripten (Emscripten_UpdateWindowFramebuffer) ждёт canvas в
+  // Module['canvas']; DOM-апи emscripten резолвит '#canvas' через
+  // querySelector, но EM_ASM-код читает Module напрямую.
+  canvas: document.getElementById('canvas'),
+  onRuntimeInitialized: function () {
+    // Кадр вытаскивает на canvas C++-код через EM_JS (ts_frame_upload в
+    // main.cpp): в minified-сборке HEAPU8 живёт в scope модуля и на
+    // Module не попадает, а Module["preMainLoop"] emscripten вырезает
+    // при линке ('preMainLoop' нет в INCOMING_MODULE_JS_API).
+    document.getElementById('status').textContent = '';
+  }
+};
+</script>
+<!-- emscripten подставляет сюда Готовый <script>-тег (не оборачивать!). -->
+{{{ SCRIPT }}}
+<script>
+(function () {
+  var overlay = document.getElementById('overlay');
+  var errorEl = document.getElementById('error');
+  var canvas = document.getElementById('canvas');
+
+  function showError(msg) { errorEl.textContent = msg; }
+  window.addEventListener('error', function (e) {
+    if (e.error && e.error.stack) showError('Ошибка: ' + e.error.stack);
+    else if (e.error && e.error.message) showError('Ошибка: ' + e.error.message);
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e.reason;
+    if (r) showError('Отказ (promise): ' + (r.stack || r.message || String(r)));
+  });
+
+  function start() {
+    overlay.style.display = 'none';
+    canvas.focus();
+  }
+  // Клик по оверлею: скрыть и сфокусировать canvas (клавиатура приходит на canvas).
+  overlay.addEventListener('click', start);
+  // ?autostart=1 — для smoke-теста: без оверлея (headless не может кликать).
+  if (/[?&]autostart=1/.test(location.search)) start();
+
+  // Стрелки/пробел/Tab не должны скроллить страницу или прыгать по фокусу.
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' ||
+        e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Tab') {
+      e.preventDefault();
+    }
+  }, true);
+
+  document.getElementById('fsbtn').addEventListener('click', function () {
+    var el = document.getElementById('wrap');
+    if (el.requestFullscreen) el.requestFullscreen();
+  });
+})();
+</script>
+</body>
+</html>

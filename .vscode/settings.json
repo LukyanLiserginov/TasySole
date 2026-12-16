@@ -1,0 +1,13 @@
+{
+    // TasySole + angel-lsp (sashi0034.angel-lsp): level-1 setup.
+    // .tsinc fragments are AngelScript for the LSP; main.tsrc is NOT
+    // mapped (its non-code sections would produce parse noise).
+    "files.associations": {
+        "*.tsinc": "angelscript"
+    },
+    "angelScript.files.angelScript": ["*.as", "*.tsinc"],
+    "angelScript.files.exclude": ["build/**", "third_party/**", "atlases/**"],
+    "angelScript.implicitMutualInclusion": true,
+    "angelScript.allowUnicodeIdentifiers": true,
+    "angelScript.supportsForEach": true
+}

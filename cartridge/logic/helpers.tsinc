@@ -1,0 +1,30 @@
+# TasySole — общие помощники (Phase 5c-4).
+# Фрагмент .tsinc: разрешены __include__, __code__, __atlases__,
+# __textures__, __sprites__. Код конкатенируется в один модуль с корнем.
+
+__code__
+// Первая сущность типа `type`; 0 — нет. (Один вызов за кадр.)
+int FindFirstType(string type)
+{
+    int n = EntityCount();
+    int i = 0;
+    while (i < n)
+    {
+        int id = EntityIdAt(i);
+        if (GetEntityType(id) == type)
+            return id;
+        i = i + 1;
+    }
+    return 0;
+}
+
+// Разница углов в диапазоне [-pi, pi].
+float AngleDiff(float a, float b)
+{
+    float d = a - b;
+    while (d > 3.14159265)
+        d = d - 6.28318530;
+    while (d < -3.14159265)
+        d = d + 6.28318530;
+    return d;
+}

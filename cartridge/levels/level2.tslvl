@@ -1,0 +1,47 @@
+# TasySole — уровень 2 (Phase 5c-4).
+# Другая карта: 10x8, внутренняя перегородка, exit ведёт обратно на level1.
+# Declarative presets: __entities__ объявляет типы; позиции — в легенде
+# __map__ (G/H/E); HP и state — в логике.
+
+__spawn__
+x: 1.5
+y: 1.5
+angle: 0
+
+__map__
+@=walls:1
+C=5
+G=guard
+H=health
+E=exit
+@@@@@@@@@@
+@........@
+@..CC.H..@
+@...@....@
+@..@.....@
+@.G......@
+@.......E@
+@@@@@@@@@@
+
+__entities__
+# Декларации типов: type = kind [collide:on|off] [minimap:<0..15>].
+guard  = billboard collide:off minimap:2
+health = billboard collide:off minimap:6
+exit   = billboard collide:off minimap:11
+
+__floors__
+# Пол: s — тайл 1 атласа walls, w — тайл 5 атласа walls; 0 — текстуры нет.
+s = walls:1
+w = walls:5
+0000000000
+0sssswwww0
+0sssswwww0
+0sssswwww0
+0sssswwww0
+0sssswwww0
+0sssswwww0
+0000000000
+
+__ceilings__
+# Потолок: вид FULL — все клетки тайл 8 атласа walls.
+FULL=walls:8

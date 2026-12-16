@@ -1,0 +1,875 @@
+📘 TasySole — Technical Design Document (TDD)
+0. Статус документа
+TDD описывает целевой дизайн. Текущий код — играбельный desktop-прототип
+(5c-5b + 6a + 5c-6a + 5c-6b + 5c-6c + 5c-7): окно 320×200, `.tsrc`/`__include__`,
+`.tslvl`/`__levels__`, рейкастер, сущности, HUD, меню, NPC-диалог, пауза,
+смерть/рестарт, опции, стрельба, AI guard, подбор, дверь/ключ, два уровня,
+процедурный звук, музыка из `__music__`, хук `onLevelLoaded()`, полный набор
+кнопок RetroPad (12) с настраиваемой раскладкой (`input.cfg`) и геймпадом,
+лёгкие визуальные эффекты (туман, верхний свет, виньетка, тинт кадра,
+тряска, тинт спрайтов), платформенные швы (`FrameBuffer`/`App`/
+`SdlPresenter`), AngelScript portability (`AS_MAX_PORTABILITY`) и VFS/`.tsol`.
+Следующий шаг — 5c-7b: AngelScript-sandbox (лимиты инструкций/памяти,
+стек, execution policy) — до публикации чужих картриджей; затем 5c-8:
+web-сборка (Emscripten) и публикация на itch.io.
+Остаток демо-контента (победа, патроны, dog, дополнительные guard/barrel,
+перекрестие, вспышка урона) — скриптовая работа без изменений движка;
+не шаг роадмапа и не блокирует web/libretro.
+
+Ещё не реализованы: `music.png` (6b), libretro-ядро (7), атмосфера (8),
+ImGui-редакторы (9), AngelScript-sandbox (5c-7b, §12.1), web/itch-сборка
+(5c-8). Пометки
+«сейчас»/«план» в разделах относятся к реализации, а не к целевому дизайну.
+План работ и статусы — в `progress.md` и `steps.md`.
+
+1. Обзор проекта
+TasySole — open-source экосистема для разработки и запуска псевдо-3D игр (рейкастинг) на портативных консолях (Anbernic, Powkiddy, TrimUI) через RetroArch. Wolf3D+ рендеринг, AngelScript, libretro-ядро. Тот же runtime планируется публиковать в браузере (itch.io) через Emscripten; игровое ядро при этом не зависит от платформы.
+
+Ядро — универсальный runtime: рейкастер, ввод, HUD-примитивы, сущности, уровни, математика. Жанр (шутер, раннер, пошаговая или экшен-RPG) определяется содержимым скриптов и данными картриджа, а не кодом C++. Свойства типов сущностей задаются декларациями в `__entities__` (`kind`/`collide`/`minimap`), а поведение всегда пишется в `__code__`.
+
+Отличие от обычного 3D-движка: весь мир можно описать текстом, но при желании любой ассет заменяется PNG — художник работает в Aseprite, программист в VS Code, оба в одном проекте.
+
+2. Философия дизайна (Конституция)
+2.1. Text-first, PNG-override
+Default — текст. Каждый ассет имеет текстовое представление: карта — ASCII, текстура — строка палитровых символов, музыка — массив Song. Если PNG нет — движок использует текст. Если PNG есть — движок использует PNG.
+
+PNG — опция, не обязательность. main.tsrc без единого PNG — валидный картридж. main.tsrc с тремя PNG — тоже валидный. Смешивание — норма.
+
+2.2. Принципы
+Один файл. main.tsrc редактируется в любом текстовом редакторе. Чтобы применить правку, перезапустите хост (hot reload отсутствует).
+
+Default = cozy. Новичок открывает пример, видит один .tsrc, запускает — игра работает. Никакого Aseprite в первом туториале.
+
+Opt-in = artists. Художник кладёт map.png рядом с main.tsrc — движок его подхватывает. Никакого кода не нужно.
+
+Одна абстракция. Карта, текстура, музыка — это структуры, у которых есть текстовый и пиксельный источник. Сэмплер не знает, откуда пришли данные.
+
+Видимость мира. Top-down overlay (F1) — авторский инструмент, а не debug-only.
+
+Готовые кирпичи. guard, health, door, Song, Note, SetFog — из коробки.
+
+Логика — в скрипте. C++ даёт универсальные примитивы: движения с коллизиями, запросы мира (LOS, луч до стены), перечисление сущностей, spawn/remove, уровни, HUD-рисование, ввод. В C++ нет AI, оружия, подбора, инвентаря, правил победы и меню — это `update(dt)` и `draw()` картриджа.
+
+Один движок — разные игры. Типы сущностей — произвольные идентификаторы, а не закрытый список жанра. Шутер, раннер и RPG используют одни и те же примитивы; ядро не меняется при смене жанра.
+
+Пресет — данные, не поведение. `guard`, `dog`, `barrel`, `health`, `ammo`, `door`, `key`, `exit` — удобные имена, hp по умолчанию и цвет отладочной точки. Как только тип спавнится, всё поведение определяет скрипт.
+
+
+Палитра — закон для текста. ASCII-текстуры и map.png — только 16 цветов Sweetie16. Для atlas.png квантование опционально (детализация важнее).
+
+SFX — только процедурно. sfx.png не существует. Звук синтезируется из чисел в скрипте.
+
+2.3. Разрешение конфликтов
+Для каждого ассета:
+
+Есть PNG → используется PNG.
+
+Нет PNG, есть текст → используется текст.
+
+Есть оба → PNG побеждает, в лог пишется предупреждение с именем файла и секции.
+
+Нет ни того, ни другого → default (если применимо) или ошибка загрузки.
+
+Это не ошибка, а нормальный режим: автор кладёт map.png поверх текстовой карты, чтобы «посмотреть, как будет выглядеть», и убирает, если не понравилось.
+
+3. Архитектура (3 компонента)
+3.1. Core Engine (C++17)
+DDA-рейкастер, floor/ceiling, спрайты, ECS, AngelScript host, процедурный аудио-синтез, парсер .tsrc, парсер PNG через stb_image. Не зависит от SDL2 и libretro напрямую — рендерит через Platform-интерфейс в память. `raycast`, `hud`, `world_query`, `entities`, `tsrc`, `engine`, `app`, `framebuffer` SDL-free; SDL остаётся только в `sdl_presenter` (окно/вывод), `audio_device` (queue) и desktop-цикле `main.cpp` (ввод/геймпад).
+
+C++-ядро жанронезависимо. Оно предоставляет скрипту данные и примитивы: `EntityStore` с произвольными типами, `TryMoveEntity`, `HasLineOfSight`, `CastRay`, `LoadLevel`, перечисление сущностей, HUD-рисование в `draw()`, математику (`scriptmath`), ввод с edge-detection. Ядро не содержит AI, оружия, инвентаря, правил победы и меню: разные игры получаются из разных `__code__` и уровней.
+
+3.2. Platform Backends
+Desktop (SDL2) — окно 320×200, ввод. Для разработки. Реализован; звук — 6a (desktop, SDL2 queue), `music.png` — 6b.
+
+Web (Emscripten) — canvas 320×200, SDL2 через `-sUSE_SDL=2`, цикл на `emscripten_set_main_loop`, публикация на itch.io. План: шаг 5c-8.
+
+Libretro — video_cb, audio_batch_cb, input_poll_cb, RetroPad. Для консолей. План: фаза 7. Швы (FrameBuffer, App::Tick/Render, ввод `bool[8]`, `.tsol` через VFS) готовятся в 5c-7.
+
+Dev — desktop + Dear ImGui поверх (top-down overlay, инспектор сущностей, FPS). План: фаза 9.
+
+Все backend'ы используют один и тот же `FrameBuffer` и один и тот же AngelScript-модуль; платформенный код — только окно/цикл, трансляция ввода и источник контента.
+
+3.3. Editor (опционально, Phase 9)
+Dear ImGui Map Editor и Atlas Editor для больших карт. Не в MVP.
+
+4. Картридж .tsol
+ZIP-архив. Минимально возможный — только main.tsrc. Все PNG опциональны.
+
+Статус: runtime читает каталог (`main.tsrc` + `levels/` + `logic/` + `atlases/` + PNG рядом) и `.tsol` (ZIP + VFS, шаг 5c-7 выполнен). Для первого web-билда достаточно `--preload-file` каталога: относительные пути внутри MEMFS работают как на диске. Для libretro `.tsol` обязателен: контент — один файл.
+
+text
+game.tsol (zip)
+├── main.tsrc      # ОБЯЗАТЕЛЕН: метаданные + AngelScript + опционально текст-ассеты
+├── map.png        # опционально, переопределяет __map__
+├── atlas.png      # опционально, добавляет текстуры
+├── levels/        # опционально: *.tslvl — карты/сущности уровней
+│   ├── level1.tslvl
+│   └── level2.tslvl
+├── logic/         # опционально: *.tsinc — фрагменты __code__
+├── atlases/       # опционально: *.tsinc — фрагменты __atlases__/__sprites__
+└── music.png      # опционально, переопределяет Song
+Никаких sfx.png, sounds.bin, music.mod, map.json, atlasmap.json. Ничего.
+Фрагменты подключаются секцией `__include__` в main.tsrc (§5.1).
+
+4.1. Безопасность ZIP
+Лимит распакованного размера 10 МБ, число файлов ≤ 128, запрет .. в путях, распаковка в память (miniz). Распакованные файлы кэшируются в памяти на весь runtime. Статус: реализовано в 5c-7 (`src/vfs.cpp`, `tests/test_tsol.cpp`).
+
+Файлы уровней `levels/*.tslvl` входят в общий лимит 128 файлов. Лимит уровней — 64 (§13), поэтому на картридж остаётся не менее 64 файлов под код, атласы и музыку.
+
+5. Формат main.tsrc
+5.1. Структура
+text
+__meta__
+title: My Dungeon
+author: John Doe
+version: 1.0
+api: 1
+atlas_tile: 64        # optional, default 64
+bpm: 120              # optional, default 120
+
+__code__
+void init() { ... }
+void update(float dt) { ... }
+
+__atlases__           # optional, именованные атласы (PNG или ASCII)
+walls = walls.png
+stone = stone.png tile:32
+brick = ascii 16
+  0000000000000000
+  ...
+
+__map__               # optional, ASCII walls
+@@@@@@@@@@@@@@@@
+@..............@
+@..............@
+@@@@@@@@@@@@@@@@
+
+__entities__          # optional, works with any map source
+guard  = billboard collide:off minimap:2
+health = billboard collide:off minimap:6
+door   = wall   collide:on  minimap:4
+key    = billboard collide:off minimap:12
+
+__floors__            # optional, ASCII floor IDs (0..15)
+00000000
+00000000
+
+__ceilings__          # optional, ASCII ceiling IDs
+11111111
+11111111
+
+__textures__          # optional, ASCII wall textures
+1 = "
+  0000000000000000
+  0111111111111110
+  ...
+"
+
+__sprites__           # optional, тип сущности -> текстура
+guard = sprites.png:1
+health = sprites.png:2
+
+__music__             # optional, трекерная музыка из кода (6a)
+name=dungeon bpm=120 loop=1
+lead    sq   C4 .  E4 .  G4 .  E4 .  C5 .  ~  ~  .  .  .  .
+drums   nz   k  .  s  .  k  k  s  .  k  .  s  .  k  k  s  o
+
+__levels__            # optional, именованные уровни
+start  = level1
+level1 = levels/level1.tslvl
+level2 = levels/level2.tslvl
+
+__include__           # optional, фрагменты .tsinc (фаза 5c-4)
+atlases/world.tsinc
+logic/helpers.tsinc
+logic/enemies.tsinc
+Обязательны только __meta__ и __code__. Остальное опционально.
+
+`__include__` — по одному пути на строку, относительно каталога объявившего файла. Фрагмент `.tsinc` может содержать `__include__`, `__code__`, `__atlases__`, `__textures__`, `__sprites__`, `__music__`. Секции `__meta__`, `__map__`, `__entities__`, `__floors__`, `__ceilings__`, `__levels__`, `__spawn__` разрешены только в корневом `.tsrc` (или в `.tslvl` для уровня). Код собирается depth-first: корневой `__code__` первым, затем фрагменты в порядке объявления; глобалы видны между секциями одного модуля. Цикл — ошибка, повторное включение — warning, глубина ≤ 8, всего фрагментов ≤ 64.
+
+5.2. __map__ — ASCII карта
+Первая строка карты определяет ширину, число строк — высоту. Лимит 256×256.
+
+Символы 0–9, A–F — ID текстуры стены (0 = нет стены).
+
+. = пол, стены нет (то же, что 0).
+
+Легенда inline опциональна:
+
+text
+__map__
+@=1
+.=0
+@@@@@@@@@@@@@@@@
+@..............@
+@@@@@@@@@@@@@@@@
+Легенда мапит символ → ссылку на текстуру (сырой ID или `atlas:tile`, см. 5.6) или на имя сущности (G=guard): сущность ставится в центр клетки. Тип сущности резолвится по декларациям `__entities__` (см. 5.3).
+
+5.3. __entities__ — декларации типов
+`__entities__` объявляет **типы** сущностей (не экземпляры), по одной декларации на строку:
+`type = kind [collide:on|off] [minimap:<0..15>]`. Разрешён только в корневом `.tsrc`
+и `.tslvl`, не в `.tsinc`.
+
+`type` — валидный идентификатор (1..32 символа, `[A-Za-z][A-Za-z0-9_]*`). Встроенных
+типов нет: любое имя — допустимый тип (`guard`, `door`, `npc`, `chest`, `boss`...).
+Поведение любого типа пишется в `__code__`.
+
+- `kind`:
+  - `wall` — колонна в DDA: блокирует движение **и** рейкаст/LOS (как стена).
+    Дверь — частный случай wall (`state`/`locked`).
+  - `billboard` — спрайт лицом к камере; никогда не блокирует LOS.
+- `collide:on` — сущность `solid` (занимает клетку, блокирует движение).
+  Дефолт: `wall`→`on`, `billboard`→`off`.
+- `minimap:<0..15>` — цвет точки на мини-карте (Sweetie16), дефолт белый (12).
+  Для billboard — точка; wall-сущности на мини-карте рисуются как стены
+  (клетка — фиксированный красный, точка не рисуется).
+
+Тип без декларации → `billboard`, `collide:off`, белый (12) + предупреждение в лог.
+Текстура — в `__sprites__` (`type→textureId`): для `wall` — текстура колонны,
+для `billboard` — спрайт.
+
+```text
+__entities__
+guard  = billboard collide:off minimap:2
+health = billboard collide:off minimap:6
+door   = wall   collide:on  minimap:4
+key    = billboard collide:off minimap:12
+barrel = billboard collide:on minimap:14
+exit   = billboard collide:off minimap:11
+npc    = billboard collide:off minimap:12
+```
+
+`__entities__` **не создаёт сущности** и не задаёт позиции/HP. Экземпляры
+ставит легенда `__map__` (символ = тип, центр клетки) или `SpawnEntity(type, x, y)`
+из скрипта; `health`/`state`/`params` — только в коде. Декларации корня и уровня
+мержатся (уровень переопределяет корень). Дубликат типа внутри одной секции —
+последняя строка выигрывает.
+
+Ориентации биллборда реализованы: `[face:static-x|static-y|two]` в декларации
+типа. `static-x`/`static-y` — плоскость, перпендикулярная оси X/Y (видимая
+ширина `|dirX|`/`|dirY|`, при взгляде с ребра спрайт не рисуется, при взгляде
+сзади текстура зеркалится); `two` — два перекрещенных спрайта под 90°
+(static-x + static-y). Дефолт — классический биллборд лицом к камере.
+
+5.4. __floors__ / __ceilings__
+Те же размеры, что __map__. Легенда мапит символ → ссылку на текстуру (сырой ID или `atlas:tile`)
+__floors__
+s = 10
+w = 11
+0000000000000000
+0sssssswwwwwwww0
+0sssssswwwwwwww0
+0000000000000000
+или 
+__ceilings__
+FULL=45
+если все тайлы пола/потолка одинаковые
+`FULL=walls:8` — ссылка на именованный атлас работает так же.
+
+5.5. __textures__ — ASCII-текстуры
+Синтаксический сахар: id = "..." вызывает SetWallTexture(id, ...) за автора. Строк ровно 16 или 32, символов столько же, символы 0–F. Символ T — прозрачный пиксель (0x00000000): фон спрайтов без рамки; в текстурах стен прозрачные пиксели рендерятся как непрозрачный чёрный («прозрачные окна» не поддерживаются).
+ASCII-атлас из __atlases__ (5.6) расширяется в серию вызовов SetWallTexture с автоназначенными ID: __textures__ — это «анонимный атлас» из одиночных тайлов, оба стиля сосуществуют в одной таблице.
+
+5.6. __atlases__ — именованные атласы
+Атлас — именованный ресурс: имя + источник (PNG-файл рядом с main.tsrc или ASCII-блок) + размер тайла. Тайлы нумеруются локально внутри атласа, с 1: в PNG — построчно слева направо, сверху вниз (тайл 1 = левый верхний); в ASCII — порядок объявления. Размер тайла ASCII-атласа — 8, 16 или 32 (PNG — 8..64).
+
+text
+__atlases__
+walls = walls.png              # tile из __meta__ (default 64)
+stone = stone.png tile:32      # явный размер тайла
+brick = ascii 16               # ASCII-атлас, тайлы 16x16
+0000000000000000
+0111111111111110
+... (ровно 16 строк на тайл)
+(пустая строка — разделитель тайлов)
+0000000000000000
+...
+arrow = ascii 8                # ASCII-атлас 8x8 (стрелка выбора меню)
+boom = ascii 8                 # ASCII-атлас 8x8, 2 кадра (вспышка попадания)
+
+Глобальные ID текстур автором не управляются: startId назначается автоматически в порядке объявления (следующий свободный блок), явный start:N — опционально для контроля и миграции. Ссылки в легендах __map__/__floors__/__ceilings__/__sprites__ — `name:tile` (1-based).
+
+Правила:
+- Два атласа с одним именем → ошибка загрузки (в том числе между main.tsrc и .tsinc-фрагментами).
+- Объявленный PNG-файл отсутствует → ошибка загрузки.
+- Путь PNG разрешается относительно каталога файла, где объявлен атлас: для main.tsrc — корень картриджа, для `atlases/world.tsinc` — `atlases/`.
+- Явные start: пересекаются друг с другом → ошибка загрузки.
+- Default-атласа нет: atlas.png грузится только если объявлен в __atlases__ (или LoadAtlasNamed в коде). ID без текстуры рендерятся как однотонный Sweetie16 (id & 15) — базовый рендер без текстур.
+
+5.7. __sprites__ — текстуры сущностей
+Одна строка на тип: type = ссылка на текстуру (сырой ID или `name:tile`). Используется рендером: для `billboard` — спрайт, для `wall` — текстура колонны. Маппинг по типу; пер-инстанс override — через `SetEntitySprite(id, textureId)`, например для кадров ходьбы/смерти или вариантов двери.
+
+text
+__sprites__
+guard = sprites.png:1
+health = sprites.png:2
+door = brick:1
+
+5.8. __levels__ — именованные уровни
+Уровень — отдельная карта со своими сущностями, полом/потолком и точкой спавна. Уровни объявляются в main.tsrc, а содержимое хранится в отдельных файлах .tslvl рядом с main.tsrc.
+
+text
+__levels__
+start  = level1
+level1 = levels/level1.tslvl
+level2 = levels/level2.tslvl
+
+Правила:
+- start обязателен при наличии __levels__ и ссылается на объявленное имя. Без __levels__ работает базовый __map__.
+- Имя уровня — идентификатор до 32 символов; дубликат имени или отсутствующий файл — ошибка загрузки.
+- Путь задаётся относительно main.tsrc; .tslvl входит в общий лимит файлов ZIP (§4.1).
+- Допустимые секции .tslvl: __spawn__ (`x:`, `y:`, `angle:`), __map__ (обязателен), __entities__, __floors__, __ceilings__. Синтаксис __map__/__entities__/__floors__/__ceilings__ совпадает с main.tsrc; __meta__ в уровне не поддерживается.
+- __code__/__atlases__/__textures__/__sprites__ в .tslvl не поддерживаются: код и текстуры общие для картриджа. Неизвестная секция — warning.
+- Ссылки name:tile в легендах уровня резолвятся через атласы базового картриджа; неизвестное имя — ошибка.
+- exit — обычная сущность-маркер. Какой уровень загружать, решает скрипт через LoadLevel по GetLevelName или собственному состоянию. Магических параметров перехода нет.
+- Без __spawn__ игрок ставится в первую свободную клетку.
+
+Загрузка уровня не пересобирает модуль AngelScript: меняются активная карта, сущности и точка спавна. Глобалы скрипта (hp, ammo, ключи, режим) сохраняются между уровнями; это ответственность скрипта, а не ядра.
+
+6. Форматы PNG
+6.1. map.png
+Размер ≤ 256×256 пикселей. 1 пиксель = 1 клетка.
+
+Цвет — индекс в Sweetie16 (0..15). 0 = нет стены, 1..15 = ID текстуры.
+
+Если map.png присутствует — __map__ игнорируется (с предупреждением в лог).
+
+6.2. atlas.png
+Размер кратен atlas_tile из __meta__ (default 64).
+
+Тайлы идут построчно: слева направо, сверху вниз.
+
+Автозагрузки нет: atlas.png грузится только при декларации `name = atlas.png` в __atlases__ или LoadAtlasNamed в коде. Базовый рендер без текстур — стены однотонные Sweetie16 по ID клетки (id & 15), пол/потолок — kSweetie16[id].
+
+ID тайлов — с startId (авто: следующий свободный блок; первый объявленный атлас получает 1..N). 0 зарезервирован за «нет стены» в карте.
+
+Палитра не обязательна: атлас может быть полноцветным. Текстовые текстуры — всегда палитровые.
+
+Именованные атласы (5.6) и явный LoadAtlasNamed(name, path, tileSize) в коде добавляют дополнительные атласы (atlas2.png, boss.png и т.д.). Сырые ссылки в легендах работают, только если соответствующие ID заняты декларациями/кодом; иначе клетка рисуется однотонным Sweetie16.
+
+6.3. music.png
+Ширина = число шагов (рекомендуется 64, 128, 256). Лимит 256.
+
+Высота = 72 пикселя (6 октав × 12 полутонов). Y=0 — C0, Y=71 — B5.
+
+Цвет пикселя:
+
+0 — пауза (REST),
+
+1 — Square,
+
+2 — Saw,
+
+3 — Triangle,
+
+4 — Noise.
+
+Один трек = один канал (мелодия). Для аккомпанемента — music2.png (или music.png + Song в коде). Пока в MVP — один трек.
+
+BPM — из __meta__.bpm (default 120).
+
+Зацикливается по умолчанию.
+
+Ограничения music.png (осознанно):
+
+нет velocity;
+
+нет секций/повторов;
+
+нет транспонирования;
+
+6 октав по высоте;
+
+не дифается читаемо в git.
+
+Это формат для джинглов и простых треков. Для сложной музыки — Song() в коде. Dev-режим (F6) экспортирует Song в music.png для визуализации и импортирует обратно — оба пути взаимозаменяемы.
+
+7. Рендеринг
+7.1. Ограничения
+Только вертикальные стены, сеточная карта, высота 1 юнит, 320×200 ARGB8888.
+
+7.2. Таблица текстур — единая абстракция
+cpp
+struct Texture {
+    int w, h;                 // 16 или 32 из ASCII; 8..64 из атласа
+    const uint32_t* rgba;     // ARGB8888, владелец — таблица
+    enum Source { CODE, ATLAS } source;
+};
+std::vector<Texture> textures; // ID = индекс, 1..255, 0 = «нет стены»
+Сэмплер в DDA — per-texture размер (не константа 64):
+
+cpp
+const Texture& t = textures[mapWallId];
+int texX = int(wallX * t.w);
+int texY = int((y - drawStart) * t.h / lineHeight);
+Всё остальное (перпендикуляр, клиппинг, тени сторон) — без изменений с v1.
+
+7.3. Пайплайн
+Walls (DDA, per-texture sampler).
+
+Floors/Ceilings (affine).
+
+Sprites (Z-buffer, billboards).
+
+Atmosphere (fog, tint, vignette).
+
+HUD (draw()). Скриптовый слой поверх мира: текст, прямоугольники, битмапы, спрайты, мини-карта. Выполняется после RenderWorld, поэтому примитивы из update() официально не предназначены для HUD — их затирает мир.
+
+7.4. Атмосферные примитивы (first-class API)
+SetFog(color, near, far), SetTint(color), SetVignette(strength), ScreenShake(amount, dur), SetViewBob(amount) — часть авторского API, не «дополнительные фичи».
+
+8. AngelScript API
+8.1. Цикл
+angelscript
+void init();            // после загрузки картриджа и стартового уровня; один раз при старте хоста
+void update(float dt);  // логика каждый кадр
+void draw();            // опционально: HUD/меню поверх мира, после RenderWorld
+void onLevelLoaded();   // опционально: вызов движка после каждой успешной загрузки уровня
+Отсутствие draw()/onLevelLoaded() — норма. Неверная сигнатура — warning и игнорирование функции, картридж продолжает работать. Ошибки в draw()/onLevelLoaded() логируются и не роняют приложение. init() вызывается один раз при старте хоста (hot reload отсутствует): разовая настройка — там; инициализация уровня (HP врагов, блокировки, состояние AI) — в onLevelLoaded(); динамические спавны и пофреймовая логика — в update(). Статический контент уровня — в легенде __map__/.tslvl (позиции сущностей) и декларациях __entities__ (типы). Рекурсивный LoadLevel() внутри onLevelLoaded() запрещён (ошибка).
+
+8.2. Ввод
+angelscript
+bool IsButtonDown(int btn);     // удержание
+bool IsButtonPressed(int btn);  // фронт нажатия: true только в первый кадр
+bool IsAnyButtonPressed();
+// BTN_LEFT, BTN_RIGHT, BTN_UP, BTN_DOWN, BTN_A, BTN_B, BTN_X, BTN_Y,
+// BTN_L1, BTN_R1, BTN_START, BTN_SELECT — 12 логических кнопок (0..11)
+IsButtonPressed — основной способ для меню, «использовать», выстрела одиночными и любых действий «на нажатие»; IsButtonDown — для непрерывного движения и удержания огня.
+
+Набор BTN_* покрывает весь RetroPad (A/B/X/Y/L1/R1/Start/Select + 4 направления), поэтому libretro-backend мапит контроллер 1:1 без трансляции. Трансляция физических кнопок в BTN_* — единственная точка, зависящая от платформы. На desktop: клавиатура и геймпад; раскладка по умолчанию (стрелки/WASD — движение, Z = A, X = B, C = X, V = Y, Q = L1, E = R1, Enter = Start, Tab/Esc = Select) меняется файлом `input.cfg` рядом с картриджем (одна или несколько клавиш на кнопку; геймпад — стандартная раскладка SDL_GameController). В web/libretro — свои backend'ы того же логического набора; код картриджа не меняется.
+
+8.3. Текстуры
+angelscript
+void SetWallTexture(int id, string ascii);           // 16×16 или 32×32, палитра
+int  LoadAtlasNamed(string name, string path, int tileSize); // PNG, возвращает startId
+int  AtlasTile(string name, int tile);               // глобальный ID тайла (1-based)
+int  GetTextureWidth(int id);   // 0 если id не занят
+int  GetTextureHeight(int id);
+int  GetTextureCount();
+Конфликт ID — ошибка загрузки (не silent override). Автозагрузки atlas.png нет: ID занимают декларации __atlases__, SetWallTexture и LoadAtlasNamed в коде; свободные ID рендерятся как однотонный Sweetie16 (id & 15). SetWallTexture может занять любой незанятый ID. Именованные атласы из __atlases__ резолвятся при парсинге .tsrc; LoadAtlasNamed/AtlasTile — для кода, работающего именами. Отдельной глобальной `LoadAtlas` в текущем host'е нет: внутренняя загрузка идёт через `TextureTable::LoadAtlas`, а скрипту доступен только именованный вариант.
+
+8.4. Сущности
+angelscript
+int    SpawnEntity(string type, float x, float y);
+bool   EntityExists(int id);
+int    EntityCount();
+int    EntityIdAt(int index);
+string GetEntityType(int id);
+
+void   SetEntityPos(int id, float x, float y);
+void   GetEntityPos(int id, out float x, out float y);
+bool   TryMoveEntity(int id, float dx, float dy);
+
+void   SetEntityHealth(int id, int hp);
+int    GetEntityHealth(int id);            // -1, если сущности нет (0 — существующая сущность с нулевым HP)
+float  GetEntityParam(int id, int index);
+void   SetEntityParam(int id, int index, float value);
+void   SetEntityBlocking(int id, bool blocking);
+bool   IsEntityBlocking(int id);
+void   SetEntitySprite(int id, int textureId);
+void   RemoveEntity(int id);
+
+void   SetEntityDoorState(int id, float state);   // 0..1
+float  GetEntityDoorState(int id);
+void   SetEntityDoorLocked(int id, bool locked);
+bool   IsEntityDoorLocked(int id);
+
+int    NearestEntity(string type, float x, float y, float maxDist);
+Тип сущности — произвольный идентификатор, а не закрытый список. Встроенных пресетов нет: свойства типа (kind/collide/minimap) задаёт декларация в `__entities__` (§5.3), а поведение — скрипт (`__code__`). Любой тип (npc, chest, spawner, boss) разрешён.
+
+TryMoveEntity двигает сущность с коллизиями (стены карты, wall-сущности, solid-сущности) и не двигает wall-сущности (в т.ч. двери). `solid` задаётся декларацией `collide:on` (§5.3) и может переопределяться из скрипта; `spriteId` — generic-поле инстанса (кадры ходьбы, смерти, варианты двери). Параметры (`params`) непрозрачны для ядра и читаются/пишутся через Get/SetEntityParam.
+
+Перечисление сущностей нестабильно по индексам: после RemoveEntity индексы EntityIdAt сдвигаются. Скрипт собирает id в массив и проверяет EntityExists.
+
+8.5. Мир
+angelscript
+float CastRay(float x, float y, float angle, float maxDist); // дистанция до стены
+bool  IsWallAt(int cx, int cy);
+bool  IsCellPassable(int cx, int cy);
+bool  HasLineOfSight(float x1, float y1, float x2, float y2);
+
+float GetDoorState(int cx, int cy);      // -1, если в клетке нет двери (0 — закрытая)
+void  SetDoorState(int cx, int cy, float state);
+
+void  SetPlayerPos(float x, float y);
+void  GetPlayerPos(out float x, out float y);
+float GetPlayerAngle();
+void  SetPlayerAngle(float angle);   // нормализация в [0, 2*pi)
+void  MoveForward(float distance);   // движение с коллизиями (скольжение по осям)
+void  MoveBackward(float distance);
+void  Rotate(float angle);
+bool  TryMovePlayer(float dx, float dy); // движение с коллизиями в мировых координатах (не зависит от направления взгляда)
+Мир отвечает только за геометрию: стены, wall-сущности, проходимость, луч, прямая видимость. Wall-сущности (в т.ч. закрытые двери) считаются стеной для LOS/луча; solid-сущности (billboard) — нет, попадание по ним остаётся игровой логикой скрипта (перебор сущностей + HasLineOfSight). Отдельного RaycastEntity в ядре нет.
+
+8.6. HUD
+angelscript
+void  DrawText(string text, int x, int y, uint color);
+void  DrawTextScaled(string text, int x, int y, int scale, uint color);
+int   TextWidth(string text, int scale);
+int   TextHeight(int scale);
+void  DrawRect(int x, int y, int w, int h, uint color);
+void  DrawBitmap(string bits, int x, int y, uint color);
+void  DrawSprite(int tileId, int x, int y);
+void  DrawSpriteScaled(int tileId, int x, int y, int scale);
+uint  PaletteColor(int index);            // Sweetie16, index & 15
+void  Print(string text);                 // stderr + as_log.txt
+void  SetMinimap(bool visible);
+Встроенный шрифт — пропорциональный, ячейка 8 px: строки 0..6 — тело глифа (базовая линия — строка 6), строка 7 — выносные элементы. Ширина глифа 1..6 px плюс 1 px межбуквенного зазора, поэтому узкие знаки (`i`, `.`, `!`) уже широких (`Ж`, `Ы`). Покрытие: ASCII 32..126, кириллица (U+0401, U+0410..U+044F, U+0451), типографика « » – — …; неизвестная кодовая точка рисуется как `?`. Данные шрифта — `inline constexpr` в `src/font.h`: без файлов, PNG, загрузки и аллокаций, годится для libretro-ядра.
+
+Текст — UTF-8. Декодер ручной (без `wchar_t`, `codecvt`, locale и `MultiByteToWideChar`), поэтому поведение одинаково на MSVC, GCC и ARM; битая, обрезанная или overlong-последовательность даёт один `?` и не читает за концом строки. `DrawText` понимает `\n` (возврат каретки к `x`, шаг вниз на `TextHeight(scale)`). `TextWidth` учитывает пропорциональные ширины и возвращает максимальную строку; `TextHeight(int)` — питч одной строки (8 px × scale) для вёрстки меню/диалогов. Для ASCII ширины сохранены (например, `TextWidth("AB", 1) == 11`), чтобы старые HUD-раскладки не поехали.
+
+`DrawRect` с alpha < 255 смешивает цвет с кадром (результат непрозрачный). `DrawBitmap` принимает строки из '0'/'1', разделитель '/' или перевод строки; рисуются только '1'. Примитивы рисуют в кадр с клиппингом по границам экрана. Спрайты HUD выводятся с пропуском прозрачных пикселей.
+
+8.7. Атмосфера
+Лёгкие визуальные эффекты (шаг 5c-6c): `SetFog(color, maxDist)` — дымка по глубине (стены — по perpDist колонки; пол/потолок — по расстоянию каждого ряда); `SetTopLight(k)` — градиент яркости стен сверху вниз (только стены); `SetVignette(strength)` — радиальное затемнение краёв (таблица 320×200 строится лениво один раз); `SetScreenTint(r, g, b, alpha)` — тинт всего кадра (вспышки урона/выстрела); `AddScreenShake(mag)` — затухающий случайный сдвиг кадра (xorshift32, mag×0.85/кадр, <0.5 — сброс); `SetEntityTint(id, r, g, b, strength)` — тинт спрайта сущности (статусы: заморозка/яд/поджог; нет сущности — тихо игнорируется); `SetEntityFade(id, k)` — затухание спрайта сущности через альфа-канал непрозрачных пикселей (эффективная альфа = 255*k; `Present()` сам не смешивает альфу, поэтому смешивание с уже нарисованным фоном делается в `raycast.cpp`: tint сначала, затем fade; fade <= 0 — спрайт не рисуется). Математика — header-only `src/effects.h` без SDL (Lerp/FogFactor/TopLightFactor/ScaleRGB/таблица виньетки/ApplyVignette/ApplyScreenTint/ShiftFrame/Shake); применение: туман (стены — по колонке, пол/потолок — по ряду), верхний свет и tint/fade спрайтов — в `raycast.cpp`, виньетка+тинт — один проход 320×200 в `renderer.cpp` (`ApplyFrameFx()` в `Present()` после HUD, до `SDL_UpdateTexture`), shake — сдвиг начала кадра. Все эффекты выключены по умолчанию (fogMaxDist=∞, k=0, strengths 0, fade = 1) — кадр без вызовов не меняется. Логика статусов (заморозка/яд/поджог, вспышки урона, затухание при смерти) — в `__code__` через эти примитивы. Headless-тест — `tests/test_effects.cpp` (ctest `test_effects`). `SetViewBob` остаётся кандидатом фазы 8. Статус: шаг 5c-6c выполнен; все семь функций зарегистрированы в engine.cpp.
+
+8.8. Математика
+Через AngelScript add-on scriptmath скрипту доступны float-версии sin/cos/tan/asin/acos/atan/atan2/sqrt/abs/pow и логарифмы. Этого достаточно для AI, баллистики, конусов стрельбы и поворотов; отдельная математика в ядре не нужна.
+
+8.9. Уровни
+angelscript
+bool   LoadLevel(string name);
+string GetLevelName();
+int    GetLevelGeneration();
+LoadLevel меняет активную карту, сущности и точку спавна, не пересобирая модуль. После каждой успешной загрузки движок вызывает onLevelLoaded() (§8.1) — инициализация уровня (HP врагов, блокировки, состояние AI) живёт там, а не в пофреймовом update(). GetLevelGeneration увеличивается при каждой загрузке (стартовый уровень, LoadLevel) — скрипт по нему понимает, что нужно пересканировать сущности. Ошибка загрузки оставляет текущий уровень целым и возвращает false.
+
+9. Аудио-подсистема
+Статус: шаг 6a выполнен (desktop). Процедурный SFX (Instrument/Note/Hit/PlaySound) и музыка из `__music__` (PlayMusic/StopMusic/SetMusicTempo/SetMasterVolume) работают в `build\Release\tasysole.exe`; headless-тесты — `tests/test_audio.cpp` (ctest `test_audio`). 6b (`music.png`) — после 5c-8; web-аудио появится после 5c-8 и потребует user gesture (клик по canvas). Libretro-аудио — фаза 7.
+
+9.1. Принцип
+Внутренний формат — PCM 22050 Гц, 16-bit, моно. Ресемплинг в частоту бэкенда (44100/48000) — линейной интерполяцией с дробным курсором, не целочисленным шагом.
+
+Никаких sfx.png, sounds.bin, music.mod. Звук — только процедурный (Instrument/Note/Hit) или из music.png (6b).
+
+Слои: `src/music.{h,cpp}` — парсер `__music__` (без SDL/I/O); `src/audio.{h,cpp}` — синтез, банк сэмплов, микшер, музыка (без SDL/I/O); `src/audio_device.{h,cpp}` — SDL2 queue (`SDL_QueueAudio`). `Render` вызывается только из главного потока, поэтому блокировки не нужны. Ошибка аудио не фатальна: игра работает без звука. На Windows дефолтный endpoint иногда не открывается через waveOut-драйвер SDL (например, системный дефолт — Bluetooth A2DP): `Init` тогда открывает первое устройство из `SDL_GetNumAudioDevices`/`SDL_GetAudioDeviceName` по имени.
+
+9.2. Инструменты и звуки
+angelscript
+int sq    = Instrument(WAVE_SQUARE, 0.01, 0.1, 0.5, 0.1);
+int noise = Instrument(WAVE_NOISE,  0.0,  0.05, 0.0, 0.0);
+
+int coin  = Note(sq, C5, 0.05);
+int kick  = Hit(WAVE_SINE, 80, 40, 0.1);
+PlaySound(coin);
+Instrument(wave, a, d, s, r) — волна (WAVE_SQUARE/TRIANGLE/SAW/SINE/NOISE) + ADSR; возвращает 1..32, 0 — ошибка/лимит. Note(instrument, note, seconds) рендерит сэмпл один раз в банк (22050, S16; seconds 0.01..2.0; MIDI 12..119) и возвращает 1..64. Hit(wave, f0, f1, seconds) — тон/шум со сдвигом частоты и спадом (20..12000 Гц). PlaySound — 8 каналов: свободный, иначе вытесняется самый старый; неизвестный id игнорируется. Шум — фиксированный xorshift (детерминизм тестов). Громкости по умолчанию: master 0.8, music 0.55, sfx 0.9; сумма насыщается в int16.
+
+9.3. Музыка из кода
+__music__ 
+# клетка = 1/16 ноты | '.' = пауза | '~' = продлить ноту
+# ноты: C4, Fs5, Bb3 | аккорд через '+' : C4+E4+G4
+# барабаны: k=бочка s=снейр h=закрытый хэт o=открытый хэт
+# волны: sq=square, tri=triangle, saw=sawtooth, sin=sine, nz=noise
+
+name=dungeon bpm=120 loop=1
+lead    sq   C4 .  E4 .  G4 .  E4 .  C5 .  ~  ~  .  .  .  .
+pad     tri  .  .  .  .  C3 .  .  .  .  .  .  .  C3 .  .  .
+bass    saw  C2 .  .  .  G1 .  .  .  C2 .  .  .  G1 .  .  .
+drums   nz   k  .  s  .  k  k  s  .  k  .  s  .  k  k  s  o
+PlayMusic("dungeon");
+Секция разрешена в корневом `.tsrc` и в `.tsinc`-фрагментах (как `__atlases__`/`__sprites__`), но не в `.tslvl`. Порядок: корень первым, затем фрагменты depth-first. Заголовок `name=<id> [bpm=<30..300>] [loop=0|1]`; `bpm` по умолчанию — `__meta__.bpm`; `loop` по умолчанию 1. Трек: `<имя> <волна> <ячейки...>`, 1..256 ячеек; короткие треки дополняются паузами до длины песни (без индивидуального зацикливания). Ячейки: `.` — пауза, `~` — продлить предыдущую ноту/аккорд на 16-ю, нота `[A-G][s|b]?[0-8]` (`C4` = MIDI 60), аккорд до 4 нот через `+`, барабаны `k/s/h/o` только в `nz`. Шаг = `60 / bpm / 4` секунды. Имя песни уникально; ошибки — `file:line`.
+
+`PlayMusic` принимает имя строкой (`PlayMusic("dungeon")`), а не handle `Song`: `Song` — внутренний тип библиотеки. Это отклонение от раннего наброска API; оно упрощает регистрацию в AngelScript и сохраняет «музыка — данные картриджа». Песня рендерится лениво при первом запуске и кэшируется; `loop` зацикливает; `SetMusicTempo` пере-рендерит текущую песню и запоминает темп для следующей.
+
+9.4. Музыка из PNG (6b)
+Статус: план. Если music.png присутствует — движок строит Song из него. Если __code__ тоже вызывает PlayMusic(theme) — PNG побеждает (с предупреждением). SetMusicTempo(bpm) может переопределить BPM. В 6a файл не читается.
+
+9.5. API
+angelscript
+int  Instrument(int wave, float a, float d, float s, float r); // 1..32
+int  Note(int instrument, int note, float seconds);            // 1..64
+int  Hit(int wave, float freqStart, float freqEnd, float seconds); // 1..64
+void PlaySound(int id);
+bool PlayMusic(const string &in name);
+void StopMusic();
+void SetMusicTempo(float bpm);   // 30..300
+void SetMasterVolume(float v);   // 0..1
+Константы: WAVE_SQUARE/TRIANGLE/SAW/SINE/NOISE; ноты C0..B8 в энгармонических вариантах (Cs/Db, Fs/Gb, As/Bb, ...). В AngelScript нет `F#5` — писать `Fs5`.
+
+9.6. Лимиты
+8 SFX-каналов, 1 музыкальный трек, 8 под-треков, длина трека ≤ 256 шагов, ≤ 8 песен, ≤ 32 инструментов, ≤ 64 сэмплов, банк сэмплов ≤ 1 МБ PCM, все песни ≤ 8 МБ PCM. Рендер аудио — однократный (ленивый) с кэшем.
+
+10. Рабочий процесс
+10.1. Три режима
+Text-only (cozy, default). Открыл main.tsrc в блокноте. Правишь код, карту, текстуры, музыку — всё в одном файле. Перезапускаешь хост — видишь/слышишь. Никаких других приложений.
+
+PNG-mode (artists). Открыл Aseprite + VS Code. Рисуешь map.png, atlas.png, music.png. Правишь main.tsrc. Сохраняешь — перезапускаешь хост, чтобы применить.
+
+Mixed. __map__ текстовая, atlas.png — PNG-атлас, Song в коде, music.png — экспорт для визуализации. Всё работает.
+
+10.2. Перезапуск (hot reload отсутствует)
+Картридж и модуль загружаются один раз при старте хоста; наблюдения mtime нет. Чтобы применить правку .tsrc/.tsinc/.tslvl или PNG-атласа, перезапустите хост.
+
+При старте: разбор корневого .tsrc (с __include__) и сборка модуля; загрузка атласов (__atlases__) и ASCII-текстур (__textures__); разбор __music__ в SongLibrary (ошибка — лог `file:line`, игра без музыки); загрузка стартового уровня из __levels__ (или fallback-карта корня); вызов init() (уже может звать PlayMusic); вызов onLevelLoaded() для стартового уровня.
+
+Если самый первый main.tsrc невалиден — движок запускается с встроенной демо-картой 8×8 без рабочего модуля; после исправления файла хост перезапускается.
+
+10.3. Dev-режим (F1/F2/F6)
+Статус: план; в текущей сборке этих клавиш нет (есть только `font_preview` и `as_log.txt`).
+
+F1 — top-down overlay: split-screen, слева 3D, справа карта с игроком, лучами, сущностями.
+
+F2 — dev-панель: FPS, инспектор сущностей, консоль Print.
+
+F6 — экспорт Song → music.png (и обратно) для визуализации.
+
+11. Libretro-интеграция
+Статус: не реализовано (фаза 7). Шаг 5c-7 готовит швы: `FrameBuffer` как источник `video_cb`, `App::Tick/Render` как тело `retro_run`, `bool down[12]` как вход из `retro_input_state_cb`, `.tsol` через VFS как единый файл контента.
+
+Формат пикселей: RETRO_PIXEL_FORMAT_XRGB8888, конверсия из внутреннего ARGB8888 при рендере без копии.
+
+Ввод: RetroPad → BTN_* через чистый модуль `input_layout` (раскладка: сканкоды клавиатуры + кнопки геймпада, OR по источникам; `input.cfg` рядом с картриджем) и снимок хоста в `engine.cpp` (единственная точка трансляции); в 5c-7 переедет в платформенный слой.
+
+Save states: не поддерживаются в v1.0. Политика задокументирована. block_extract = true.
+
+SRAM: 8 КБ для SaveGame()/LoadGame().
+
+Core options: опционально, для переопределения лимитов.
+
+12. Безопасность и Sandbox
+12.1. AngelScript
+1 млн инструкций на update() кадр (настраивается в __meta__).
+
+4 МБ памяти на контекст.
+
+Запрещены: I/O, сеть, прямое обращение к памяти.
+
+Ошибка скрипта → лог + остановка картриджа, не краш движка.
+
+Реализация — шаг 5c-7b (выполнен): бюджет инструкций на кадр через
+`asIScriptContext::SetLineCallback` + счётчик + `Abort()` (считает
+выполнения строк ≈ инструкции; настраивается в `__meta__ budget`, дефолт
+1 млн; после `Abort()` контекст переиспользуется через `Unprepare()`);
+память — `asSetGlobalMemoryFunctions` с пулом ~4 МБ (аллокатор глобальный
+для движка, учёт «на контекст» — внутри аллокатора); стек —
+`asEP_MAX_STACK_SIZE` (1 МБ) + `asEP_MAX_CALL_STACK_SIZE` (10 000 кадров;
+переполнение → VM-ошибка TXT_STACK_OVERFLOW, не краш);
+I/O/сеть/прямое обращение к памяти — `asEP_ALLOW_UNSAFE_REFERENCES = 0`.
+Ошибки
+компиляции и выполнения логируются, текущий картридж не роняют. Ассетные
+лимиты (§12.2) проверяются парсером и `stbi_info` частично: карта ≤
+256×256, сущности ≤ 1024, `atlas_tile` ∈ {8,16,32,64}, PNG-размеры до
+загрузки.
+
+12.2. Ассеты
+Карта ≤ 256×256.
+
+atlas.png ≤ 4096×4096, ≤ 64 МБ, atlas_tile ∈ {8, 16, 32, 64}.
+
+music.png ширина ≤ 256, высота = 72 (6b).
+
+`__music__`: ≤ 8 песен, ≤ 8 треков в песне, ≤ 256 шагов; банк сэмплов ≤ 1 МБ PCM, вся музыка ≤ 8 МБ PCM.
+
+Валидация до stbi_load через stbi_info — размеры проверяются без выделения памяти.
+
+ZIP: лимит 10 МБ распакованного, ≤ 128 файлов, запрет ...
+
+Сущностей ≤ 1024.
+
+13. Лимиты (сводка)
+Параметр	Лимит
+Размер карты	256×256
+Сущностей	1024
+Инструкций AngelScript/кадр	1 000 000
+Память контекста	4 МБ
+Размер .tsol распакованный	10 МБ
+Файлов в ZIP	128
+Текстур всего	255 (ID 1..255)
+Именованных атласов	ограничено ZIP (≤ 128 файлов) и общим числом текстур (255)
+Уровней	64
+Фрагментов .tsinc	64, глубина вложенности 8
+Длина имени типа/уровня	32 символа
+Размер ASCII-текстуры	16×16 или 32×32
+atlas_tile	8, 16, 32, 64
+atlas.png	≤ 4096×4096, ≤ 64 МБ
+music.png	≤ 256×72
+SFX-каналов	8
+Длина трека	256 шагов
+Песен в `__music__`	8
+Треков в песне	8
+Инструментов	32
+Сэмплов	64
+Банк сэмплов	1 МБ PCM
+Вся музыка (рендер)	8 МБ PCM
+Палитра	16 цветов
+Шрифт HUD	8 px на строку (7 px тело + 1 px выносные), глиф 1..6 px + 1 px зазор
+Кодировка текста	UTF-8, встроенная таблица глифов (без внешних файлов)
+
+Статус: лимиты карты, сущностей, атласов, фрагментов и `__music__` проверяются в парсере (`ParseSongs` — песни/треки/шаги, банк — в `AudioSystem`). Лимиты ZIP/.tsol — выполнены в 5c-7; лимиты инструкций/памяти/стека
+(sandbox) — выполнены в 5c-7b (§12.1).
+
+14. Roadmap (состояние и план)
+Текущее состояние (5c-5b + 6a + 5c-6a + 5c-6b + 5c-6c): desktop-прототип
+320×200 играбелен. Работают:
+`.tsrc` + `__include__`, `.tslvl`/`__levels__`, рейкастер с текстурами/полом/
+потолком/спрайтами, `TextureTable`, `EntityStore`, коллизии игрока, HUD/`draw()`,
+UTF-8 шрифт, логические `BTN_*` с edge detection, произвольные типы сущностей,
+`TryMoveEntity`, `TryMovePlayer`, LOS/луч, `scriptmath`, `array<T>`/`dictionary`,
+ориентации биллборда (face:static-x/static-y/two), меню, NPC-диалог, пауза,
+смерть/рестарт, опции громкости, стрельба с конусом, AI guard, подбор,
+дверь/ключ, переход level1→level2, процедурный звук и музыка из `__music__`,
+хук `onLevelLoaded()`, кнопки RetroPad (12), визуальные эффекты
+(`SetFog`/`SetTopLight`/`SetVignette`/`SetScreenTint`/`AddScreenShake`/
+`SetEntityTint`).
+
+Пауза, смерть/рестарт и опции выполнены. Остаток демо-контента (скрипт без
+изменений движка; не шаг роадмапа): победа, расход патронов, dog,
+дополнительные guard/barrel, перекрестие и вспышка урона в HUD.
+
+Фаза	Содержание	Статус
+3a–3c	TextureTable, per-texture sampler, ASCII-текстуры, смешанные атласы	done
+4a–4d	`__map__`, `__entities__`, `map.png`, именованные атласы	done
+5a–5b	Пол/потолок, двери, коллизии, спрайты, Z-buffer	done
+5c-0	Гигиена, масштаб спрайтов, `solid`/`spriteId`, health/params	done
+5c-1	HUD-модуль, `draw()`, примитивы, мини-карта	done
+5c-2	`Z`/`X`, edge detection, `IsButtonPressed`	done
+5c-3	Произвольные типы, перечисление, `TryMoveEntity`, LOS/луч, `scriptmath`	done
+пресеты-1	Декларативные пресеты сущностей (wall/billboard, collide, minimap)	done
+5c-4	`__levels__` + `.tslvl`, `LoadLevel`, переходы	done
+5c-4a	UTF-8 + кириллица, пропорциональный шрифт, `TextHeight`	done
+5c-5a	Меню, стрелка выбора, вспышка попадания	done
+5c-5b	NPC-диалог, цвета меню/диалога	done
+5c-5 (остаток)	Демо-контент: победа, патроны, dog, guard/barrel, перекрестие (скрипт)	optional
+6a	Процедурный звук: Instrument/Note/Hit/PlaySound, `__music__`, микшер, SDL queue	done
+5c-6a	Хук `onLevelLoaded()` — инициализация уровня после LoadLevel	done
+5c-6b	Полный набор кнопок RetroPad (12), настраиваемая раскладка desktop (клавиатура + геймпад)	done
+5c-6c	Визуальные эффекты: дымка, верхний свет, виньетка, тинт кадра/вспышка, тряска, тинт спрайтов	done
+5c-7	Платформенные швы, AngelScript portability, VFS и `.tsol`	done
+5c-7b	AngelScript-sandbox: лимит инструкций/памяти, стек, execution policy	done
+5c-8	Web-сборка (Emscripten) и публикация на itch.io	pending
+6b	`music.png` → Song, экспорт Song → `music.png` (F6)	later
+7	Libretro-обёртка, сборка под ARM/wasm	pending
+8	Атмосфера: остаток (например, `SetViewBob`)	optional
+9	Опционально: ImGui Map Editor, Atlas Editor	optional
+
+5c-6c — визуальные эффекты (выполнен, steps.md §10): дымка
+(`SetFog`: стены — по perpDist колонки, пол/потолок — по расстоянию ряда),
+верхний свет (`SetTopLight`), виньетка (`SetVignette`),
+тинт/вспышка кадра (`SetScreenTint`), тряска (`AddScreenShake`), тинт
+спрайтов (`SetEntityTint`). Математика — header-only `src/effects.h` без
+SDL; применение — `raycast.cpp` (туман/верхний свет) и
+`renderer.cpp` (`ApplyFrameFx()` в `Present()`: shake → виньетка → тинт).
+Все эффекты выключены по умолчанию; headless-тест — `tests/test_effects.cpp`
+(ctest `test_effects`). Логика статусов (заморозка/яд/поджог) — в `__code__`.
+
+5c-7 — платформенные швы, AngelScript portability, VFS и `.tsol` (выполнен, steps.md §11):
+- `FrameBuffer` без SDL + `SdlPresenter` (единственный `<SDL.h>` ядра);
+  `App::Start/Tick/Render/Stop`, `App::SetInput(bool down[12])`.
+- `src/as_portability.h`: `GenericThunk<&HostFn>` + `TS_REGISTER_GLOBAL` вместо
+  `asCALL_CDECL`; `TASYSOLE_FORCE_PORTABILITY` проверяет generic-путь
+  desktop-сборкой без emsdk.
+- `src/vfs.{h,cpp}` + miniz: `.tsol` = ZIP (10 МБ, ≤128 файлов, запрет `..`,
+  кэш в памяти), `stbi_load_from_memory` для PNG из архива.
+- Итог: desktop/web/libretro используют один `App`; libretro получает
+  `video_cb` из `FrameBuffer`, ввод из `bool[12]` (RetroPad 1:1), контент из `.tsol`.
+
+5c-7b — AngelScript-sandbox (выполнен, steps.md §11b): публикация чужих
+картриджей (web, позже file picker/`?cart=`, libretro фаза 7) — недоверенный
+код в рантайме; браузер изолирует wasm, поэтому риск — self-DoS (зависание
+вкладки, исчерпание памяти, переполнение стека), а не утечка за страницу.
+- Бюджет инструкций на `update()`-кадр: `asIScriptContext::SetLineCallback`
+  + счётчик + `Abort()` (выполнения строк ≈ инструкции; `__meta__ budget`,
+  дефолт 1 млн; сброс каждый кадр).
+- Память: `asSetGlobalMemoryFunctions`, пул ~4 МБ (перебор → nullptr →
+  VM-ошибка «Out of memory», поймается try/catch).
+- Стек: `asEP_MAX_STACK_SIZE` (1 МБ) + `asEP_MAX_CALL_STACK_SIZE`
+  (10 000 кадров; без второго лимита при исчерпании пула рост
+  m_callStack молча не происходит и запись идёт за пределы выделения) —
+  переполнение → VM-ошибка TXT_STACK_OVERFLOW, не краш.
+- Execution policy: `asEP_ALLOW_UNSAFE_REFERENCES = 0` (I/O/сеть/прямая
+  память); JIT выключен по умолчанию — интерпретатор всегда исполняет
+  asBC_SUSPEND.
+- Ошибка → лог + остановка картриджа; после `Abort()` — `Unprepare()`
+  контекста (в AngelScript 2.38 `Reset()` отсутствует) — контекст
+  переиспользуется в следующем кадре.
+- Headless-тест `test_sandbox` (ctest): бюджет abort + восстановление,
+  `__meta__ budget`, перебор пула, глубокая рекурсия, реальный main.tsrc.
+
+5c-8 — Web-сборка и itch.io (steps.md §12):
+- CMake `if(EMSCRIPTEN)`: цель `tasysole_web`, `-sUSE_SDL=2`,
+  `--preload-file ${TASYSOLE_CARTRIDGE_DIR}@/cartridge`, `web/shell.html`.
+- `emscripten_set_main_loop`, аккумулятор фиксированного шага 1/60, canvas
+  320×200, `image-rendering: pixelated`, фокус, `preventDefault`, пауза на blur.
+- Один картридж: смена = `TASYSOLE_CARTRIDGE_DIR`/каталог, без правок C++.
+  Универсальный `.tsol`-плеер (file picker/`?cart=`) — после 5c-8.
+- Публикация: zip с `index.html` в корне → itch.io HTML5 → private draft →
+  проверка iframe/fullscreen/60 fps/консоли.
+
+Порядок был изменён пользователем: **6a шёл вне очереди**, до 5c-6, и уже
+выполнен; 5c-6a, 5c-6b, 5c-6c и 5c-7 тоже выполнены. Актуальная цепочка:
+5c-7b → 5c-8 → 6b → 7.
+Остаток 5c-5 — скриптовая работа демо, не блокирует цепочку.
+Web не требует музыки; 6b (`music.png`) — после 5c-8; libretro wasm
+(RetroArch/EmulatorJS-бандл) — после фазы 7.
+
+15. Стек технологий
+Слой	Выбор
+Язык	C++17
+Сборка	CMake (MSVC 14.41 x64, VS 2022)
+Desktop	SDL2 2.32.10
+Web	Emscripten + SDL2 (`-sUSE_SDL=2`), canvas 320×200
+Публикация	itch.io HTML5: zip с `index.html` в корне + `.js` + `.wasm` + `.data`
+Web-сборка	CMake `if(EMSCRIPTEN)`, `TASYSOLE_CARTRIDGE_DIR`, `web/shell.html`
+Libretro	libretro.h (план, фаза 7)
+Скриптинг	AngelScript 2.38.0 stable
+Portability	`AS_MAX_PORTABILITY` + `GenericThunk`/`TS_REGISTER_GLOBAL` (5c-7)
+Математика в скрипте	AngelScript add-on scriptmath
+PNG	stb_image.h
+UI (опц.)	Dear ImGui (SDL2 backend)
+ZIP/VFS	miniz (5c-7; `.tsol`, лимиты и кэш в памяти)
+Аудио	собственный микшер + процедурный синтез, SDL2 queue (6a); `music.png` — 6b
+Лицензия	MIT
+16. Историческая миграция (выполнена)
+Существующий код не выбрасывается — он становится «PNG-веткой»:
+
+TextureTable::LoadAtlas("atlas_walls_512.png", 64, 0) → внутренний API остаётся, но startId меняется на 1 (0 зарезервирован). Скрипту доступен LoadAtlasNamed. atlas.png больше не автозагружается — только декларация в __atlases__ или LoadAtlasNamed в коде; без атласов стены рисуются однотонным Sweetie16.
+
+FrameRenderer::RenderWorld → передаёт TextureTable в raycast::RenderWorld, сэмплер становится per-texture.
+
+TILE_BRICK01..08 → ID 1..8 (сдвиг на +1).
+
+Хардкод карты 8×8 в engine.cpp → вынести в __map__, карта приходит из .tsrc.
+
+SetPixel/GetKeyState — переименования (Win32) остаются как есть.
+
+#define SDL_MAIN_HANDLED, enable_language(ASM_MASM) — без изменений.
+
+Тесты test_atlas.cpp и test_raycaster.cpp — расширяются кейсами per-texture sampler.
+
+Первые коммиты в v2.5:
+
+Texture { w, h, rgba, source } + TextureTable, TextureTable::LoadAtlas пишет в неё.
+
+raycast.cpp сэмплирует через t.w/t.h.
+
+SetWallTexture парсит ASCII 16×16 → TextureTable.
+
+.tsrc parser + __map__.
+
+__entities__ + ECS.
+
+17. Открытые вопросы
+Уровни — решено: __levels__ в main.tsrc и отдельные .tslvl (§5.8). Магических переходов нет, решение принимает скрипт.
+
+Состояние игры между уровнями. hp/ammo/ключи/режим живут в глобалах скрипта: они сохраняются при LoadLevel (hot reload отсутствует, глобалы живут всю сессию) и не сериализуются. Для save states понадобится явный API сохранения/восстановления скриптового состояния — отдельная задача.
+
+Реестр пользовательских типов. Ядро не ведёт реестр custom-типов: скрипт ищет сущности по строковому имени через EntityIdAt/GetEntityType/NearestEntity. Если на 1024 сущностях перебор станет узким местом — кэшировать id по типу в скрипте, а не добавлять жанровые индексы в C++.
+
+floors.png/ceilings.png для полов. Сейчас floor/ceiling — только __floors__/__ceilings__ ASCII. Может, PNG-сетки (та же геометрия)? Отложено, не в MVP.
+
+music2.png для второго канала. Сейчас music.png — один трек (мелодия). Аккомпанемент — Song в коде. Если music.png станет популярнее — добавить musicN.png с явным маппингом каналов.
+
+entities.png. Клик-плейс сущностей в Aseprite. Отложено: __entities__ покрывает 95%.
+
+Atlas Editor. ImGui-редактор для больших атласов. Phase 9, опционально.
+
+Save states. Сериализация AngelScript-контекста — отдельный проект. Пока — политика «не поддерживаются».
+
+Палитра. Sweetie16 по умолчанию. atlas.png не квантуется — это осознанное исключение. Оставляем.
+
+atlas_tile auto-detect. Сейчас — __meta__ или default 64. Можно попробовать определить по размеру PNG (например, если 512×512 — 64, если 256×256 — 32). Не в MVP, __meta__ достаточно.
+
+Web-дистрибуция. Первый itch-билд — один картридж через `--preload-file`; смена картриджа — `TASYSOLE_CARTRIDGE_DIR`/каталог, без правок C++. Универсальный плеер с загрузкой произвольного `.tsol` (file picker/`?cart=`) — после 5c-8. Выбор: распаковывать ZIP в JS/MEMFS или сразу использовать C++ VFS из 5c-7.
+
+Libretro wasm. EmulatorJS/RetroArch web player требует не только ядро, но и бандл `cores/<name>-wasm.data` + `core.json`/`build.json`. Делать после фазы 7; SDL/Emscripten-билд 5c-8 от этого не зависит.
+
+Touch/mobile. В 5c-8 не входит: без тач-контролов игра в мобильном браузере неиграбельна. Отдельная задача после web-релиза.

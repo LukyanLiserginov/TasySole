@@ -1,0 +1,452 @@
+// TasySole - AngelScript host API for angel-lsp (VSCode).
+// Prototypes and constants only (no bodies): as.predefined allows
+// declarations without implementation.
+// Source of truth: src/engine.cpp (RegisterGlobalFunction /
+// RegisterGlobalProperty). Keep in sync when the host API changes.
+
+// === Math (scriptmath addon) ===
+const float pi = 3.14159265;
+float sin(float x);
+float cos(float x);
+float tan(float x);
+float abs(float x);
+float sqrt(float x);
+float pow(float x, float y);
+float atan2(float y, float x);
+float asin(float x);
+float acos(float x);
+float ceil(float x);
+float floor(float x);
+int abs(int x);
+int ceil(int x);
+int floor(int x);
+
+// === Input: logical buttons (RetroPad layout) ===
+const int BTN_LEFT = 0;
+const int BTN_RIGHT = 1;
+const int BTN_UP = 2;
+const int BTN_DOWN = 3;
+const int BTN_A = 4;
+const int BTN_B = 5;
+const int BTN_START = 6;
+const int BTN_SELECT = 7;
+const int BTN_X = 8;
+const int BTN_Y = 9;
+const int BTN_L1 = 10;
+const int BTN_R1 = 11;
+bool IsButtonDown(int button);
+bool IsButtonPressed(int button);
+bool IsAnyButtonPressed();
+
+// === Levels ===
+bool LoadLevel(const string &in name);
+string GetLevelName();
+int GetLevelGeneration();
+
+// === HUD and drawing ===
+void SetPixel(int x, int y, uint color);
+void DrawSprite(int sprite, int x, int y);
+void DrawText(const string &in text, int x, int y, uint color);
+void DrawTextScaled(const string &in text, int x, int y, int scale, uint color);
+int TextWidth(const string &in text, int scale);
+int TextHeight(int scale);
+void DrawRect(int x, int y, int w, int h, uint color);
+void DrawBitmap(const string &in file, int x, int y, uint color);
+void DrawSpriteScaled(int sprite, int x, int y, int scale);
+uint PaletteColor(int index);
+void Print(const string &in text);
+void SetMinimap(bool enable);
+
+// === Textures and atlases ===
+void SetWallTexture(int id, const string &in ascii);
+int GetTextureWidth(int id);
+int GetTextureHeight(int id);
+int GetTextureCount();
+int LoadAtlasNamed(const string &in name, const string &in file, int tile);
+int AtlasTile(const string &in name, int tile);
+const int TILE_BRICK01 = 1;
+const int TILE_BRICK02 = 2;
+const int TILE_BRICK03 = 3;
+const int TILE_BRICK04 = 4;
+const int TILE_BRICK05 = 5;
+const int TILE_BRICK06 = 6;
+const int TILE_BRICK07 = 7;
+const int TILE_BRICK08 = 8;
+
+// === Player movement (raycaster) ===
+void MoveForward(float distance);
+void MoveBackward(float distance);
+void Rotate(float deltaAngle);
+bool TryMovePlayer(float dx, float dy);
+void SetPlayerPos(float x, float y);
+float GetPlayerAngle();
+void SetPlayerAngle(float angle);
+void GetPlayerPos(float &out x, float &out y);
+
+// === Entities ===
+int SpawnEntity(const string &in type, float x, float y);
+void SetEntityPos(int id, float x, float y);
+void GetEntityPos(int id, float &out x, float &out y);
+void SetEntityHealth(int id, int hp);
+int GetEntityHealth(int id);
+void RemoveEntity(int id);
+void SetEntityDoorState(int id, float state);
+float GetEntityDoorState(int id);
+void SetEntityDoorLocked(int id, bool locked);
+bool IsEntityDoorLocked(int id);
+float GetDoorState(int level, int id);
+void SetDoorState(int level, int id, float state);
+bool EntityExists(int id);
+int EntityCount();
+int EntityIdAt(int index);
+string GetEntityType(int id);
+bool TryMoveEntity(int id, float dx, float dy);
+float GetEntityParam(int id, int index);
+void SetEntityParam(int id, int index, float value);
+void SetEntityBlocking(int id, bool blocking);
+bool IsEntityBlocking(int id);
+void SetEntitySprite(int id, int sprite);
+int NearestEntity(const string &in type, float x, float y, float maxDist);
+array<int>@ NearestEntities(const string &in type, float x, float y, float maxDist);
+void SetEntityTint(int id, int r, int g, int b, float alpha);
+void SetEntityFade(int id, float alpha);
+void SetEntitySpriteFlip(int id, bool flip);
+bool GetEntitySpriteFlip(int id);
+
+// === World queries ===
+bool IsWallAt(int x, int y);
+bool IsCellPassable(int x, int y);
+float CastRay(float x0, float y0, float x1, float y1);
+bool HasLineOfSight(float x0, float y0, float x1, float y1);
+
+// === Atmosphere ===
+void SetFog(int level, float density);
+void SetTopLight(float intensity);
+void SetVignette(float strength);
+void SetScreenTint(int r, int g, int b, float alpha);
+void AddScreenShake(float amount);
+
+// === Audio ===
+int Instrument(int wave, float freq, float volume, float duration, float decay);
+int Note(int instrument, int noteId, float volume);
+int Hit(int channel, float volume, float pitch, float decay);
+void PlaySound(int handle);
+bool PlayMusic(const string &in name);
+void StopMusic();
+void SetMusicTempo(float factor);
+void SetMasterVolume(float volume);
+void SetMusicVolume(float volume);
+float GetMusicVolume();
+void SetSfxVolume(float volume);
+float GetSfxVolume();
+const int WAVE_SQUARE = 0;
+const int WAVE_TRIANGLE = 1;
+const int WAVE_SAW = 2;
+const int WAVE_SINE = 3;
+const int WAVE_NOISE = 4;
+
+// === Notes: MIDI numbers (C4 = 60), octaves 0..8 ===
+const int C0 = 0;
+const int Cs0 = 1;
+const int Db0 = 1;
+const int D0 = 2;
+const int Ds0 = 3;
+const int Eb0 = 3;
+const int E0 = 4;
+const int F0 = 5;
+const int Fs0 = 6;
+const int Gb0 = 6;
+const int G0 = 7;
+const int Gs0 = 8;
+const int Ab0 = 8;
+const int A0 = 9;
+const int As0 = 10;
+const int Bb0 = 10;
+const int B0 = 11;
+const int C1 = 12;
+const int Cs1 = 13;
+const int Db1 = 13;
+const int D1 = 14;
+const int Ds1 = 15;
+const int Eb1 = 15;
+const int E1 = 16;
+const int F1 = 17;
+const int Fs1 = 18;
+const int Gb1 = 18;
+const int G1 = 19;
+const int Gs1 = 20;
+const int Ab1 = 20;
+const int A1 = 21;
+const int As1 = 22;
+const int Bb1 = 22;
+const int B1 = 23;
+const int C2 = 24;
+const int Cs2 = 25;
+const int Db2 = 25;
+const int D2 = 26;
+const int Ds2 = 27;
+const int Eb2 = 27;
+const int E2 = 28;
+const int F2 = 29;
+const int Fs2 = 30;
+const int Gb2 = 30;
+const int G2 = 31;
+const int Gs2 = 32;
+const int Ab2 = 32;
+const int A2 = 33;
+const int As2 = 34;
+const int Bb2 = 34;
+const int B2 = 35;
+const int C3 = 36;
+const int Cs3 = 37;
+const int Db3 = 37;
+const int D3 = 38;
+const int Ds3 = 39;
+const int Eb3 = 39;
+const int E3 = 40;
+const int F3 = 41;
+const int Fs3 = 42;
+const int Gb3 = 42;
+const int G3 = 43;
+const int Gs3 = 44;
+const int Ab3 = 44;
+const int A3 = 45;
+const int As3 = 46;
+const int Bb3 = 46;
+const int B3 = 47;
+const int C4 = 48;
+const int Cs4 = 49;
+const int Db4 = 49;
+const int D4 = 50;
+const int Ds4 = 51;
+const int Eb4 = 51;
+const int E4 = 52;
+const int F4 = 53;
+const int Fs4 = 54;
+const int Gb4 = 54;
+const int G4 = 55;
+const int Gs4 = 56;
+const int Ab4 = 56;
+const int A4 = 57;
+const int As4 = 58;
+const int Bb4 = 58;
+const int B4 = 59;
+const int C5 = 60;
+const int Cs5 = 61;
+const int Db5 = 61;
+const int D5 = 62;
+const int Ds5 = 63;
+const int Eb5 = 63;
+const int E5 = 64;
+const int F5 = 65;
+const int Fs5 = 66;
+const int Gb5 = 66;
+const int G5 = 67;
+const int Gs5 = 68;
+const int Ab5 = 68;
+const int A5 = 69;
+const int As5 = 70;
+const int Bb5 = 70;
+const int B5 = 71;
+const int C6 = 72;
+const int Cs6 = 73;
+const int Db6 = 73;
+const int D6 = 74;
+const int Ds6 = 75;
+const int Eb6 = 75;
+const int E6 = 76;
+const int F6 = 77;
+const int Fs6 = 78;
+const int Gb6 = 78;
+const int G6 = 79;
+const int Gs6 = 80;
+const int Ab6 = 80;
+const int A6 = 81;
+const int As6 = 82;
+const int Bb6 = 82;
+const int B6 = 83;
+const int C7 = 84;
+const int Cs7 = 85;
+const int Db7 = 85;
+const int D7 = 86;
+const int Ds7 = 87;
+const int Eb7 = 87;
+const int E7 = 88;
+const int F7 = 89;
+const int Fs7 = 90;
+const int Gb7 = 90;
+const int G7 = 91;
+const int Gs7 = 92;
+const int Ab7 = 92;
+const int A7 = 93;
+const int As7 = 94;
+const int Bb7 = 94;
+const int B7 = 95;
+const int C8 = 96;
+const int Cs8 = 97;
+const int Db8 = 97;
+const int D8 = 98;
+const int Ds8 = 99;
+const int Eb8 = 99;
+const int E8 = 100;
+const int F8 = 101;
+const int Fs8 = 102;
+const int Gb8 = 102;
+const int G8 = 103;
+const int Gs8 = 104;
+const int Ab8 = 104;
+const int A8 = 105;
+const int As8 = 106;
+const int Bb8 = 106;
+const int B8 = 107;
+
+// =============================================================
+// Стандартные типы AngelScript. Движок TasySole регистрирует их:
+// RegisterStdString / RegisterScriptArray / RegisterScriptDictionary
+// (src/engine.cpp). Без этих объявлений LSP не резолвит string/array.
+// =============================================================
+
+class string
+{
+    void f();
+    void f(const string &in);
+
+    string &opAssign(const string &in);
+    string &opAddAssign(const string &in);
+    bool opEquals(const string &in) const;
+    int opCmp(const string &in) const;
+    string opAdd(const string &in) const;
+    string opAdd(int) const;
+    string opAdd_r(int) const;
+    string opAdd(int64) const;
+    string opAdd_r(int64) const;
+    string opAdd(uint64) const;
+    string opAdd_r(uint64) const;
+    string opAdd(float) const;
+    string opAdd_r(float) const;
+    string opAdd(double) const;
+    string opAdd_r(double) const;
+    string opAdd(bool) const;
+    string opAdd_r(bool) const;
+    uint8 &opIndex(uint);
+    const uint8 &opIndex(uint) const;
+
+    uint length() const;
+    void resize(uint);
+    bool isEmpty() const;
+
+    string substr(uint start = 0, int count = -1) const;
+    int find(const string &in, uint start = 0) const;
+    int rfind(const string &in, int start = -1) const;
+    int findFirst(const string &in, uint start = 0) const;
+    int findFirstOf(const string &in, uint start = 0) const;
+    int findLast(const string &in, int start = -1) const;
+    int findLastOf(const string &in, int start = -1) const;
+
+    void insert(uint pos, const string &in other);
+    void erase(uint pos, int count = -1);
+}
+
+class array<T>
+{
+    T &opIndex(uint index);
+    const T &opIndex(uint index) const;
+
+    uint length() const;
+    void resize(uint length);
+    void reserve(uint length);
+    bool isEmpty() const;
+
+    void insertAt(uint index, const T &in value);
+    void insertLast(const T &in value);
+    void removeAt(uint index);
+    void removeLast();
+    void removeRange(uint start, uint count);
+
+    void sortAsc();
+    void sortAsc(uint startAt, uint count);
+    void sortDesc();
+    void sortDesc(uint startAt, uint count);
+    void reverse();
+
+    int find(const T &in value) const;
+    int find(uint startAt, const T &in value) const;
+    int findByRef(const T &in value) const;
+    int findByRef(uint startAt, const T &in value) const;
+
+    bool opEquals(const array<T> &in) const;
+}
+
+class dictionary
+{
+    void set(const string &in key, const int &in value);
+    bool get(const string &in key, int &out value) const;
+    void set(const string &in key, const double &in value);
+    bool get(const string &in key, double &out value) const;
+
+    bool exists(const string &in key) const;
+    bool isEmpty() const;
+    uint getSize() const;
+    void deleteAll();
+    array<string> @getKeys() const;
+
+    int64 &opIndex(const string &in key);
+    const int64 &opIndex(const string &in key) const;
+}
+
+// =============================================================
+// Глобалы и функции корня картриджа (main.tsrc, секция __code__).
+// Движок компилирует всё в один модуль — фрагменты .tsinc видят эти
+// символы. LSP main.tsrc не читает, поэтому объявляем их здесь
+// (as.predefined — файл только для LSP, движок его не грузит).
+// =============================================================
+const float MOVE_SPEED = 3.0;
+const float ROT_SPEED = 1.5;
+const float GUARD_SPEED = 1.2;
+const float GUARD_DPS = 20.0;
+const float FIRE_CONE = 0.3;
+const int FIRE_DAMAGE = 25;
+const float RELOAD_TIME = 0.5;
+float animT = -1.0;
+float reloadLeft = 0.0;
+const int MODE_MENU = 0;
+const int MODE_OPTIONS = 1;
+const int MODE_PLAY = 2;
+const int MODE_DIALOG = 3;
+const int MODE_PAUSE = 4;
+const int MODE_DEAD = 5;
+int mode = MODE_MENU;
+int menuSel = 0;
+int dialogSel = 0;
+int pauseSel = 0;
+int deadSel = 0;
+int optSel = 0;
+int optionsReturnMode = MODE_MENU;
+float playerHp = 100.0;
+int musicVol = 55;
+int sfxVol = 90;
+bool topLightOn = false;
+float dmgFlash = 0.0;
+const int FX_RED_R = 177;
+const int FX_RED_G = 62;
+const int FX_RED_B = 83;
+const float DEATH_FADE_TIME = 0.4;
+int sShoot = 0;
+int sHit = 0;
+int sPickup = 0;
+int sDoor = 0;
+int sMenu = 0;
+int sSelect = 0;
+bool hasKey = false;
+
+// Функции, объявленные в main.tsrc и вызываемые из фрагментов.
+void SpawnExplosion(float x, float y);
+void UpdateExplosions(float dt);
+void UpdateGuardTint(float dt);
+void UpdateDeathFades(float dt);
+void startGame();
+void init();
+void onLevelLoaded();
+void update(float dt);
+void draw();
+
