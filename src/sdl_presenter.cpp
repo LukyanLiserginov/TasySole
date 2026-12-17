@@ -19,16 +19,29 @@ bool SdlPresenter::Init(const char* title)
     // Пиксель-арт: при растяжении кадра не сглаживать пиксели.
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
 
+#if defined(__EMSCRIPTEN__) && defined(TASYSOLE_WEB_SDL)
+    // Web: внутренний буфер = ровно 320x200; масштабирование делает CSS
+    // (canvas { width:100%; height:auto; image-rendering:pixelated }).
+    // SDL_WINDOW_RESIZABLE здесь НЕ используем: emscripten-драйвер читает
+    // computed CSS-размер canvas и делает его внутренним буфером с произвольным
+    // соотношением сторон (external_size path) → растяжение кадра. Без флага
+    // buffer всегда равен window->w x window->h = 320x200.
+    m_window = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+                               FrameBuffer::kWidth, FrameBuffer::kHeight, 0);
+#else
     m_window = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                FrameBuffer::kWidth * FrameBuffer::kDefaultWindowScale,
                                FrameBuffer::kHeight * FrameBuffer::kDefaultWindowScale,
                                SDL_WINDOW_RESIZABLE);
+#endif
     if (!m_window) {
         std::fprintf(stderr, "SDL_CreateWindow failed: %s\n", SDL_GetError());
         SDL_Quit();
         return false;
     }
+#if !defined(__EMSCRIPTEN__) || !defined(TASYSOLE_WEB_SDL)
     SDL_SetWindowMinimumSize(m_window, FrameBuffer::kWidth, FrameBuffer::kHeight);
+#endif
 
     m_renderer = SDL_CreateRenderer(m_window, -1, SDL_RENDERER_ACCELERATED);
     if (!m_renderer) {
@@ -38,12 +51,14 @@ bool SdlPresenter::Init(const char* title)
         return false;
     }
 
-    // Логическое разрешение = 320x200: Present() копирует кадр без
-    // пересчёта координат, а SDL сам вписывает его в окно с сохранением
-    // пропорций (чёрные поля по краям). Integer scale держит пиксели
-    // ровными и резкими при любом размере окна.
+    // Логическое разрешение = 320x200 только на десктопе (окно точно кратно
+    // масштабу): Present() копирует кадр без пересчёта координат, а SDL сам
+    // вписывает его в окно с сохранением пропорций (чёрные поля по краям).
+    // Integer scale держит пиксели ровными и резкими при любом размере окна.
+#if !defined(__EMSCRIPTEN__) || !defined(TASYSOLE_WEB_SDL)
     SDL_RenderSetLogicalSize(m_renderer, FrameBuffer::kWidth, FrameBuffer::kHeight);
     SDL_RenderSetIntegerScale(m_renderer, SDL_TRUE);
+#endif
 
     // Стриминг-текстура поверх буфера кадра.
     m_texture = SDL_CreateTexture(m_renderer, SDL_PIXELFORMAT_ARGB8888,

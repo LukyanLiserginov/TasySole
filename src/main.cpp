@@ -89,6 +89,31 @@ bool OnVisibility(int type, const EmscriptenVisibilityChangeEvent* e, void* ud)
 namespace
 {
 
+// Шаг 5c-9: overlay логических кнопок для touch-кнопок web-сборки.
+// JS вызывает экспортированную ts_touch_set_btn(buttonIndex, down) — она пишет
+// во временный массив по индексу BTN_* (0..11); Poll() OR'ит его с результатом
+// ButtonDown. Touch следует за любой раскладкой input.cfg (в отличие от seam
+// на scancodes клавиш) и зеркалит libretro (RETRO_DEVICE_ID_JOYPAD_* → кнопки).
+static uint8_t g_touchButtons[input_layout::kButtonCount] = {};
+
+#ifdef __EMSCRIPTEN__
+// Экспорт для JS (shell.html): EMSCRIPTEN_KEEPALIVE добавляет символ в
+// exports без явного -sEXPORTED_FUNCTIONS (тот бы DCE-ил main).
+EMSCRIPTEN_KEEPALIVE extern "C" void ts_touch_set_btn(int btn, int down)
+{
+    if (btn < 0 || btn >= input_layout::kButtonCount)
+        return;
+    g_touchButtons[btn] = down ? 1 : 0;
+}
+#endif
+
+void OrTouchButtons(bool* down)
+{
+    for (int b = 0; b < input_layout::kButtonCount; ++b)
+        if (g_touchButtons[b])
+            down[b] = true;
+}
+
 // Раскладка из input.cfg рядом с картриджем (или внутри .tsol) — одна логика
 // для desktop- и web-backend.
 void LoadLayoutForCartridge(const char* cartridgePath,
@@ -184,6 +209,7 @@ public:
         }
         for (int b = 0; b < input_layout::kButtonCount; ++b)
             down[b] = input_layout::ButtonDown(m_layout, b, keys, padState);
+        OrTouchButtons(down);
     }
 
     void Shutdown()
@@ -284,6 +310,7 @@ public:
         uint8_t padState[input_layout::kPadButtonCount] = {};
         for (int b = 0; b < input_layout::kButtonCount; ++b)
             down[b] = input_layout::ButtonDown(m_layout, b, m_keys, padState);
+        OrTouchButtons(down);
     }
 
     static bool OnKeyDown(int type, const EmscriptenKeyboardEvent* e, void* ud)

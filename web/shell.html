@@ -2,13 +2,13 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>TasySole</title>
 <style>
   html, body { margin: 0; padding: 0; height: 100%; background: #101014; }
   body {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    font-family: monospace; color: #ddd;
+    font-family: monospace; color: #ddd; min-height: 100vh;
   }
   #progressbar { width: 240px; height: 8px; border: 1px solid #555; margin-bottom: 6px; }
   #status { margin-bottom: 6px; min-height: 1em; }
@@ -23,6 +23,53 @@
     justify-content: center; background: rgba(0,0,0,0.72);
     color: #fff; font-size: 14px; cursor: pointer;
   }
+
+  /* ===== Touch-кнопки (5c-9) ===== */
+  .tbtn {
+    background: rgba(42,42,48,0.82); color: #ddd; border: 1px solid #666; border-radius: 10px;
+    font-family: monospace; text-align: center; cursor: pointer;
+    touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+  }
+  .tbtn.active { background: rgba(95,95,115,0.92); color: #fff; border-color: #aaa; }
+  .dpad { display: grid; grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px); gap: 2px; }
+  .face { display: grid; grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(3, 52px); gap: 2px; }
+  .dpad .up { grid-column: 2; grid-row: 1; }
+  .dpad .left { grid-column: 1; grid-row: 2; }
+  .dpad .right { grid-column: 3; grid-row: 2; }
+  .dpad .down { grid-column: 2; grid-row: 3; }
+  .face .x { grid-column: 2; grid-row: 1; }
+  .face .y { grid-column: 1; grid-row: 2; }
+  .face .a { grid-column: 3; grid-row: 2; }
+  .face .b { grid-column: 2; grid-row: 3; }
+  .dpad .tbtn, .face .tbtn { width: 100%; height: 100%; font-size: 17px; line-height: 46px; pointer-events: auto; }
+  .face .tbtn { line-height: 52px; }
+
+  /* Портретный режим (по умолчанию): кнопки под экраном с игрой. */
+  #touchpad { display: none; width: min(96vw, 153vh); margin-top: 8px; touch-action: none; }
+  #touchpad.on { display: block; }
+  .controls { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .corners { display: flex; justify-content: space-between; gap: 10px; margin-top: 10px; }
+  .corner { flex: 1; padding: 10px 6px; font-size: 14px; letter-spacing: 0.5px; text-align: center; pointer-events: auto; }
+
+  @media (orientation: portrait) {
+    /* Уменьшить canvas так, чтобы игра + кнопки помещались на экране. */
+    #wrap { width: min(94vw, calc((100vh - 210px) * 1.6)); }
+  }
+
+  /* Ландшафтный режим: фиксированный overlay поверх экрана. */
+  @media (orientation: landscape) {
+    #touchpad { position: fixed; inset: 0; z-index: 50; pointer-events: none; width: auto; margin-top: 0; display: none; }
+    #touchpad.on { display: block; }
+    .controls { position: absolute; inset: 0; display: flex; justify-content: space-between; align-items: center; pointer-events: none; gap: 12px; }
+    .dpad, .face { pointer-events: auto; }
+    .corners { position: absolute; inset: 0; pointer-events: none; margin-top: 0; }
+    .corner { position: absolute; pointer-events: auto; min-width: 64px; flex: none; padding: 10px 14px; font-size: 16px; letter-spacing: 1px; }
+    .l1 { left: 14px; top: 14px; }
+    .r1 { right: 14px; top: 14px; }
+    .select { left: 14px; bottom: 14px; }
+    .start { right: 14px; bottom: 14px; }
+  }
+
   #fsbtn {
     margin-top: 8px; padding: 4px 12px; background: #2a2a30; color: #ddd;
     border: 1px solid #666; cursor: pointer; font-family: monospace;
@@ -36,6 +83,30 @@
 <div id="wrap">
   <canvas id="canvas" width="320" height="200" tabindex="1"></canvas>
   <div id="overlay">Клик — играть</div>
+</div>
+<!-- Touch-кнопки (5c-9): D-pad слева + лица справа по центру, L1/R1 сверху, SELECT/START снизу.
+     data-btn = индекс BTN_* движка (0=LEFT..3=DOWN, 4=A, 5=B, 6=START, 7=SELECT, 8=X, 9=Y, 10=L1, 11=R1). -->
+<div id="touchpad">
+  <div class="controls">
+    <div class="dpad">
+      <div class="tbtn up" data-btn="2" role="button" aria-label="Up">▲</div>
+      <div class="tbtn left" data-btn="0" role="button" aria-label="Left">◀</div>
+      <div class="tbtn right" data-btn="1" role="button" aria-label="Right">▶</div>
+      <div class="tbtn down" data-btn="3" role="button" aria-label="Down">▼</div>
+    </div>
+    <div class="face">
+      <div class="tbtn x" data-btn="8" role="button" aria-label="X">X</div>
+      <div class="tbtn y" data-btn="9" role="button" aria-label="Y">Y</div>
+      <div class="tbtn a" data-btn="4" role="button" aria-label="A">A</div>
+      <div class="tbtn b" data-btn="5" role="button" aria-label="B">B</div>
+    </div>
+  </div>
+  <div class="corners">
+    <div class="tbtn corner l1" data-btn="10" role="button" aria-label="L1">L1</div>
+    <div class="tbtn corner select" data-btn="7" role="button" aria-label="Select">SELECT</div>
+    <div class="tbtn corner start" data-btn="6" role="button" aria-label="Start">START</div>
+    <div class="tbtn corner r1" data-btn="11" role="button" aria-label="R1">R1</div>
+  </div>
 </div>
 <button id="fsbtn">Во весь экран</button>
 <div id="error"></div>
@@ -82,6 +153,45 @@ var Module = {
   overlay.addEventListener('click', start);
   // ?autostart=1 — для smoke-теста: без оверлея (headless не может кликать).
   if (/[?&]autostart=1/.test(location.search)) start();
+
+  // Touch-кнопки (5c-9): Pointer Events + setPointerCapture на каждую кнопку —
+  // мультитач работает (несколько пальцев одновременно). preventDefault на
+  // pointer events — страница не скроллится. Первый тап скрывает оверлей.
+  function tsTouchSetBtn(btn, down) {
+    var f = (typeof Module !== 'undefined' && Module && (Module['_ts_touch_set_btn'] || Module['ts_touch_set_btn'])) ||
+            window._ts_touch_set_btn || window.ts_touch_set_btn;
+    if (f) f(btn, down ? 1 : 0);
+  }
+  var touchpad = document.getElementById('touchpad');
+  var isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+  Array.prototype.forEach.call(touchpad.querySelectorAll('.tbtn'), function (el) {
+    var btn = parseInt(el.getAttribute('data-btn'), 10);
+    function setDown(down) {
+      tsTouchSetBtn(btn, down);
+      el.classList.toggle('active', !!down);
+    }
+    el.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      try { el.setPointerCapture(e.pointerId); } catch (err) {}
+      if (overlay.style.display !== 'none') start();
+      setDown(true);
+    });
+    el.addEventListener('pointerup', function (e) {
+      e.preventDefault();
+      setDown(false);
+    });
+    el.addEventListener('pointercancel', function () { setDown(false); });
+    el.addEventListener('lostpointercapture', function () { setDown(false); });
+    // Контекстное меню/выделение не должны мешать игре.
+    el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  });
+  function updateTouchpadVisibility() {
+    if (isTouch) touchpad.classList.add('on');
+    else touchpad.classList.remove('on');
+  }
+  updateTouchpadVisibility();
+  window.addEventListener('orientationchange', updateTouchpadVisibility);
+  window.addEventListener('resize', updateTouchpadVisibility);
 
   // Стрелки/пробел/Tab не должны скроллить страницу или прыгать по фокусу.
   window.addEventListener('keydown', function (e) {

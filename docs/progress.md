@@ -142,6 +142,10 @@ AngelScript; C++ — универсальное ядро без жанровых
 - Публикация на itch.io: dist готов (`dist/tasysole-web.zip`), нужен аккаунт
   пользователя (загрузка через itch.io — вручную).
 
+## Touch-кнопки web-сборки (5c-9) — сделано
+
+Touch добавлен как ещё один *источник* логических кнопок через seam `ts_touch_set_btn(buttonIndex, down)` (overlay массив по индексу BTN_*, OR'ится с результатом ButtonDown в `DesktopInput::Poll()` и `WebInput::Poll()`). Ядро не знает про DOM; touch следует за любой раскладкой input.cfg и зеркалит libretro (RETRO_DEVICE_ID_JOYPAD_* → кнопки). Подробности — в разделе «Сделано — 5c-9» ниже.
+
 ## Сделано — 5c-7: платформенные швы, AngelScript portability, VFS и `.tsol`
 
 **Итог.** Ядро больше не зависит от SDL и от «файлов рядом с exe»: desktop,
@@ -167,6 +171,36 @@ web и libretro смогут запускать один `App`, `FrameBuffer` �
 - Ручная проверка: `tasysole.exe main.tsrc` и `tasysole.exe tmp/game.tsol`
   (ZIP из main/levels/logic/atlases) запускаются и грузят `level1`;
   `grep -R "SDL_" src/engine.cpp src/app.cpp` пуст.
+
+## Сделано — 5c-9: touch-кнопки web-сборки через seam виртуальных клавиш
+
+**Итог.** Web-сборка играется с телефона без второго пути ввода: ввод остаётся
+`bool down[12]` через `input_layout::ButtonDown`; touch добавлен как ещё один
+*источник* ключей (overlay-массив), OR'ящийся в том же месте, что реальные
+клавиатура/геймпад. Ядро не знает про DOM.
+
+- `src/main.cpp`: статический overlay `g_touchButtons[12]` + экспортированная
+  `ts_touch_set_btn(buttonIndex, down)` (EMSCRIPTEN_KEEPALIVE, только под __EMSCRIPTEN__;
+  JS вызывает её как `Module['_ts_touch_set_btn']` — emscripten ставит префикс `_`).
+  `OrTouchButtons()` OR'ит overlay с результатом ButtonDown в обоих Poll()
+  (DesktopInput — SDL-путь web и desktop; WebInput — канвас-fallback). Desktop
+  не меняется поведением (overlay всегда нулевой). Привязка к индексам BTN_*,
+  а не к scancodes клавиш: touch следует за любой раскладкой input.cfg.
+- `web/shell.html`: touch-кнопки в двух ориентациях (только на тач-устройствах):
+  **портрет** — кнопки под экраном с игрой (D-pad слева + лица справа по центру
+  ряда, L1/SELECT/START/R1 рядом ниже; canvas уменьшается через media query так,
+  чтобы игра+кнопки помещались на экране); **ландшафт** — фиксированный overlay
+  поверх экрана (D-pad слева по центру, лица справа по центру в ромбе X сверху /
+  Y слева / A справа / B снизу, L1/R1 сверху по углам, SELECT/START снизу по углам).
+  Pointer Events + setPointerCapture на каждую кнопку (мультитач), preventDefault
+  на pointer events, `touch-action: none`, viewport `maximum-scale=1` против зума
+  двойным тапом; первый тап скрывает оверлей «Клик — играть» и фокусирует canvas;
+  кнопки — divs без tabindex (не забирают фокус у canvas). Кнопки вызывают
+  `ts_touch_set_btn(...)` напрямую через JS — синтетических KeyboardEvent нет.
+  data-btn = индекс BTN_* движка
+  (0=LEFT..3=DOWN, 4=A, 5=B, 6=START, 7=SELECT, 8=X, 9=Y, 10=L1, 11=R1).
+- Проверка: web-smoke PASS после пересборки оболочки (canvas не-чёрный, консоль
+  чистая); desktop-сборка + ctest 18/18 не затронуты.
 
 ## Сделано — 5c-7b: AngelScript-sandbox (лимиты инструкций/памяти, стек)
 
@@ -199,7 +233,13 @@ desktop-сборка не тронута — ctest 18/18. itch-dist: `dist/tasys
   (на этапе компиляции без него emcc резолвит `<SDL.h>` в fakesdl, который
   сразу `#error`'ит).
 - `src/sdl_presenter.cpp`: на web рендерер принудительно `"software"`
-  (fillCanvas2D, без WebGL; 320×200 — дешёво).
+  (fillCanvas2D, без WebGL; 320×200 — дешёво). На web окно создаётся ровно
+  320×200 и НЕ с флагом SDL_WINDOW_RESIZABLE: emscripten-драйвер читает computed
+  CSS-размер canvas (fake size trick в Emscripten_CreateWindow) и делает его
+  внутренним буфером с произвольным соотношением сторон → растяжение кадра.
+  Без RESIZABLE buffer всегда равен window->w x window->h = 320x200; масштаб
+  делает CSS (canvas { width:100%; height:auto; image-rendering:pixelated }).
+  Логический размер / integer scale на web не задаются (desktop сохранён).
 - `web/shell.html`: `Module.canvas` задаётся до сгенерированного JS —
   EM_ASM-глю SDL (`Emscripten_UpdateWindowFramebuffer`) читает
   `Module['canvas']` напрямую (DOM-апи emscripten резолвит `#canvas` через
@@ -320,6 +360,7 @@ third_party/                  # SDL2, stb_image, AngelScript (+ add-ons), miniz
 | 5c-7 | Платформенные швы, AngelScript portability, VFS/`.tsol` | done |
 | 5c-7b | AngelScript-sandbox: лимиты инструкций/памяти, стек, execution policy | pending |
 | 5c-8 | Web-сборка (Emscripten) и itch-dist | done |
+| 5c-9 | Touch-кнопки web-сборки через seam виртуальных клавиш (libretro-ready) | done |
 | 6b | `music.png` → Song, экспорт Song → `music.png` (F6) | later |
 | 7–9 | Libretro, атмосфера, ImGui-редакторы | later |
 
@@ -339,7 +380,7 @@ ctest --test-dir build_portability -C Release --output-on-failure
 
 # web-сборка (Emscripten, SDL2 wasm из кэша порта):
 $env:PATH = "C:\emsdk;C:\emsdk\upstream\emscripten;C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja;" + $env:PATH
-emcmake -S . -B build-web -G Ninja
+emcmake cmake -S . -B build-web -G Ninja   # первый аргумент — 'cmake'!
 cmake --build build-web
 # без SDL: -DTASYSOLE_WEB_USE_SDL=OFF (fallback-бэкенд canvas 2D).
 # после правки web/shell.html или src/main.cpp: Remove-Item build-web\index.*
@@ -416,4 +457,5 @@ powershell -File tools\web_smoke.ps1 -BuildDir build-web -Port 8787
   открывалось 48000 Hz mono.
 - **В pwsh emsdk_env.bat не помогает (он меняет PATH только в своём дочернем cmd-процессе) — нужно вручную: 
   $env:PATH = "C:\emsdk;C:\emsdk\upstream\emscripten;" + $env:PATH. Тогда доступны emcc, emcmake, emrun.
+- **Web-сборка (5c-9):** `emcmake` требует первым аргументом имя исполняемого файла (`emcmake cmake -S . ...`, а не `emcmake -S . ...`). Кэш `build-web\CMakeCache.txt` может держать устаревший `TASYSOLE_CARTRIDGE_DIR` (например, `web/cartridge`) — при ошибке file_packager «does not exist» удалить `build-web` и переконфигурировать. Экспортированные EMSCRIPTEN_KEEPALIVE функции попадают в JS как `Module['_<имя>']` (префикс подчёркивания). После правки `web/shell.html` удалять `build-web\index.*` и перелинковать (ninja не отслеживает --shell-file).
 - **Портативная Windows-сборка (статический CRT):** опция `TASYSOLE_STATIC_CRT` (default ON) в CMakeLists.txt задаёт `CMAKE_MSVC_RUNTIME_LIBRARY MultiThreaded$<$<CONFIG:Debug>:Debug>` → Release `/MT`, Debug `/MTd` для всех MSVC-таргетов. exe и SDL2.dll импортируют только системные Windows DLLs (проверено dumpbin'ом) — VC++ Redistributable не требуется. Дистрибутив: `tools/package_win.ps1` → `dist/tasysole-win.zip` (exe + main.tsrc + assets + levels + atlases + logic + SDL2.dll). Сборка в чистом каталоге `build-static` (VS generator игнорирует CMAKE_BUILD_TYPE — конфигурацию передавать через `--config Release`); ctest -C Release из build-static.
