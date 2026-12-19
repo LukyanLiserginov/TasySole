@@ -1,4 +1,12 @@
-﻿# TasySole
+```
+█████  ███   ████ █   █  ████  ███  █     █████
+ ░█░░░█ ░░█ █ ░░░░ █ █ ░█ ░░░░█ ░░█ █░    █░░░░░
+  █░░░█████░ ███░░░ █ ░ ░███░░█░ ░█░█░░   ████░░░
+  █░░ █░░░█░░ ░░█   █░ ░  ░░█ █░░ █░█░░   █░░░░
+  █░░ █░░░█░████░░  █░░ ████░░ ███ ░█████ █████░
+   ░░  ░░  ░░░░░░ ░  ░░  ░░░░ ░ ░░░ ░░░░░░ ░░░░░
+    ░   ░   ░ ░░░░    ░   ░░░░   ░░░  ░░░░░ ░░░░░
+```
 
 Пиксельный движок-картриджный симулятор: игра задаётся не только кодом, но и
 контентом в формате `.tsrc` (атласы, уровни, логика AngelScript). Движок читает
@@ -15,11 +23,10 @@
 ├── cartridges/    каталог с подпапками картриджей (единый источник для desktop и web)
 │   ├── Minimal/    минимальный ASCII-картридж (только main.tsrc)
 │   ├── AtlasPNG/   комната из тайлов PNG-атласа (atlas.png + main.tsrc)
-│   ├── RPG/        полный демо-картридж: meta, __atlases__, __levels__, __code__
-│   │   ├── atlases/world.tsinc   именованные атласы (ascii)
-│   │   ├── levels/               .tslvl уровни
-│   │   └── logic/                .tsinc фрагменты логики (AngelScript)
-│   └── Test/       локальный тестовый картридж — НЕ в репозитории (см. .gitignore)
+│   └── RPG/        полный демо-картридж: meta, __atlases__, __levels__, __code__
+│       ├── atlases/world.tsinc   именованные атласы (ascii)
+│       ├── levels/               .tslvl уровни
+│       └── logic/                .tsinc фрагменты логики (AngelScript)
 ├── web/shell.html  шаблон оболочки страницы для Emscripten-сборки
 ├── docs/           документация (TDD, планы, сборка веб)
 ├── third_party/    angelscript, miniz, stb, SDL2 (vendored исходники)
@@ -58,6 +65,8 @@ cmake --build build-web
 ![Меню](docs/images/TasySole_menu.png)
 ![Пауза](docs/images/TasySole_pause.png)
 ![Туман](docs/images/TasySole_fog.png)
+![Web — горизонтальный](docs/images/TasySole_web_h.jpg)
+![Web — вертикальный](docs/images/TasySole_web_v.jpg)
 
 ## Тесты
 
