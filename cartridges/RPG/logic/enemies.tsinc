@@ -9,12 +9,10 @@ __code__
 // на месте, пока таймер не истечёт (попадание ставит 0.2 с).
 void UpdateGuards(float dt, float px, float py)
 {
-    int[] guards = NearestEntities("guard", px, py, 100.0);
+    int[] guards = NearestEntities("guard", px, py, 10.0);
     for (uint i = 0; i < guards.length(); i++)
     {
         int guard = guards[i];
-        // Умирающий страж (5c-6d, параметр 2 > 0) — стоит на месте,
-        // пока гаснет (спрайт затухает через альфу).
         if (GetEntityParam(guard, 2) > 0.0)
             continue;
         float stun = GetEntityParam(guard, 0);

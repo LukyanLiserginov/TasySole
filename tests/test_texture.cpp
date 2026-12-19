@@ -89,15 +89,16 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    // --- 1. Атлас: ID 1..64, нативный размер 64x64, ID 0/65 свободны.
+    // --- 1. Атлас: ID 1..100, нативный размер 64x64, ID 0 и 101 свободны
+    // (атлас AtlasPNG — 640x640, сетка 10x10).
     TextureTable tt;
     Check(tt.LoadAtlas(atlasPath, 64, 1), "LoadAtlas(64, startId=1)");
-    CheckEq(tt.Count(), 64, "LoadAtlas: count 64");
+    CheckEq(tt.Count(), 100, "LoadAtlas: count 100");
     CheckEq(tt.Width(1), 64, "Width(1)");
     CheckEq(tt.Height(1), 64, "Height(1)");
-    CheckEq(tt.Width(64), 64, "Width(64)");
+    CheckEq(tt.Width(100), 64, "Width(100)");
     Check(!tt.Get(0), "ID 0 reserved (not set)");
-    Check(!tt.Get(65), "ID 65 not set after atlas 1..64");
+    Check(!tt.Get(101), "ID 101 not set after atlas 1..100");
 
     // Сверка нарезки/каналов с прямым stbi_load (RGBA -> ARGB8888).
     {
@@ -105,22 +106,25 @@ int main(int argc, char** argv)
         unsigned char* raw = stbi_load(atlasPath, &w, &h, &comp, 4);
         Check(raw != nullptr && w == fileW && h == fileH, "reference stbi_load");
         if (raw) {
+            const int gridX = w / 64; // число тайлов по горизонтали
             auto expected = [raw, w](int x, int y) {
                 const unsigned char* p = raw + ((size_t)y * w + x) * 4;
                 return (uint32_t(p[3]) << 24) | (uint32_t(p[0]) << 16) |
                        (uint32_t(p[1]) << 8) | uint32_t(p[2]);
             };
             const Texture* t1 = tt.Get(1);
-            const Texture* t64 = tt.Get(64);
-            Check(t1 && t64, "atlas textures 1 and 64 exist");
-            if (t1 && t64) {
+            const Texture* t100 = tt.Get(100);
+            Check(t1 && t100, "atlas textures 1 and 100 exist");
+            if (t1 && t100) {
                 CheckEq(t1->rgba[0], expected(0, 0), "ID 1 pixel (0,0) matches PNG");
                 CheckEq(t1->rgba[63 * 64 + 63], expected(63, 63),
                         "ID 1 pixel (63,63) matches PNG");
-                CheckEq(t64->rgba[0], expected(7 * 64, 7 * 64),
-                        "ID 64 pixel (0,0) matches PNG tile (7,7)");
-                CheckEq(t64->rgba[63 * 64 + 63], expected(7 * 64 + 63, 7 * 64 + 63),
-                        "ID 64 pixel (63,63) matches PNG");
+                // Тайл ID 100 — последний в сетке (строка gridY-1, колонка gridX-1).
+                const int tx = 99 % gridX, ty = 99 / gridX;
+                CheckEq(t100->rgba[0], expected(tx * 64, ty * 64),
+                        "ID 100 pixel (0,0) matches PNG tile (last)");
+                CheckEq(t100->rgba[63 * 64 + 63], expected(tx * 64 + 63, ty * 64 + 63),
+                        "ID 100 pixel (63,63) matches PNG");
             }
             stbi_image_free(raw);
         }
@@ -131,7 +135,7 @@ int main(int argc, char** argv)
     {
         const uint32_t before = tt.Get(1)->rgba[0];
         Check(!tt.LoadAtlas(atlasPath, 64, 1), "LoadAtlas conflict -> false");
-        CheckEq(tt.Count(), 64, "conflict: count unchanged");
+        CheckEq(tt.Count(), 100, "conflict: count unchanged");
         CheckEq(tt.Get(1)->rgba[0], before, "conflict: old texture intact");
         Check(!tt.LastError().empty(), "conflict: LastError is set");
     }
@@ -140,17 +144,17 @@ int main(int argc, char** argv)
     Check(!tt.LoadAtlas(atlasPath, 24, 1), "tileSize 24 rejected");
     Check(!tt.LoadAtlas(atlasPath, 64, 200), "IDs 200..263 rejected (>255)");
 
-    // --- 4. LoadAtlasFromMemory: тот же PNG в ID 65..128.
-    Check(tt.LoadAtlasFromMemory(atlasBytes.data(), int(atlasBytes.size()), 64, 65),
-          "LoadAtlasFromMemory(startId=65)");
-    CheckEq(tt.Count(), 128, "memory atlas: count 128");
-    CheckEq(tt.Width(65), 64, "memory atlas: Width(65)");
-    CheckEq(tt.Width(128), 64, "memory atlas: Width(128)");
+    // --- 4. LoadAtlasFromMemory: тот же PNG в ID 101..200.
+    Check(tt.LoadAtlasFromMemory(atlasBytes.data(), int(atlasBytes.size()), 64, 101),
+          "LoadAtlasFromMemory(startId=101)");
+    CheckEq(tt.Count(), 200, "memory atlas: count 200");
+    CheckEq(tt.Width(101), 64, "memory atlas: Width(101)");
+    CheckEq(tt.Width(200), 64, "memory atlas: Width(200)");
 
     // --- 5. ASCII 16x16: символы -> палитра Sweetie16.
     {
-        Check(tt.SetFromAscii(200, MakeAscii(16)), "SetFromAscii(200, 16x16)");
-        const Texture* t = tt.Get(200);
+        Check(tt.SetFromAscii(220, MakeAscii(16)), "SetFromAscii(220, 16x16)");
+        const Texture* t = tt.Get(220);
         Check(t && t->w == 16 && t->h == 16, "ASCII: 16x16 size");
         Check(t && t->source == TextureSource::Code, "ASCII: source == Code");
         if (t) {
@@ -173,8 +177,8 @@ int main(int argc, char** argv)
             s.append(32, 'f');
             s.push_back('\n');
         }
-        Check(tt.SetFromAscii(201, s), "SetFromAscii(201, 32x32 lowercase)");
-        const Texture* t = tt.Get(201);
+        Check(tt.SetFromAscii(221, s), "SetFromAscii(221, 32x32 lowercase)");
+        const Texture* t = tt.Get(221);
         Check(t && t->w == 32 && t->h == 32, "ASCII 32x32 size");
         Check(t && t->rgba[0] == kSweetie16[15], "ASCII lowercase 'f' -> palette[15]");
     }
@@ -182,7 +186,7 @@ int main(int argc, char** argv)
     // --- 7. ASCII с пустыми строками по краям — допустимо.
     {
         const std::string body = MakeAscii(16);
-        Check(tt.SetFromAscii(202, "\n\n" + body + "\n\n"),
+        Check(tt.SetFromAscii(222, "\n\n" + body + "\n\n"),
               "ASCII: empty lines at edges allowed");
     }
 
@@ -193,23 +197,23 @@ int main(int argc, char** argv)
             rows15.append(16, '0');
             rows15.push_back('\n');
         }
-        Check(!tt.SetFromAscii(210, rows15), "ASCII: 15 rows rejected");
+        Check(!tt.SetFromAscii(230, rows15), "ASCII: 15 rows rejected");
 
         std::string ragged = MakeAscii(16);
         ragged.insert(16, 1, '0'); // первая строка длиннее на 1
-        Check(!tt.SetFromAscii(211, ragged), "ASCII: ragged rows rejected");
+        Check(!tt.SetFromAscii(231, ragged), "ASCII: ragged rows rejected");
 
         std::string bad = MakeAscii(16);
         bad[5] = 'G';
-        Check(!tt.SetFromAscii(212, bad), "ASCII: symbol 'G' rejected");
+        Check(!tt.SetFromAscii(232, bad), "ASCII: symbol 'G' rejected");
 
         Check(!tt.SetFromAscii(0, MakeAscii(16)), "ASCII: id 0 rejected");
         Check(!tt.SetFromAscii(256, MakeAscii(16)), "ASCII: id 256 rejected");
 
-        const uint32_t before = tt.Get(200)->rgba[0];
-        Check(!tt.SetFromAscii(200, MakeAscii(32)), "ASCII: conflict id 200 -> false");
-        CheckEq(tt.Get(200)->rgba[0], before, "ASCII conflict: old texture intact");
-        CheckEq(tt.Count(), 131, "errors did not change count (128 + 3)");
+        const uint32_t before = tt.Get(220)->rgba[0];
+        Check(!tt.SetFromAscii(220, MakeAscii(32)), "ASCII: conflict id 220 -> false");
+        CheckEq(tt.Get(220)->rgba[0], before, "ASCII conflict: old texture intact");
+        CheckEq(tt.Count(), 203, "errors did not change count (200 + 3)");
     }
 
     // --- 8b. ASCII 'T' — прозрачный пиксель (0x00000000): фон спрайтов
@@ -221,8 +225,8 @@ int main(int argc, char** argv)
                 s.push_back((x >= 6 && x <= 9 && y >= 6 && y <= 9) ? 'F' : 'T');
             s.push_back('\n');
         }
-        Check(tt.SetFromAscii(213, s), "ASCII 'T': accepted");
-        const Texture* t = tt.Get(213);
+        Check(tt.SetFromAscii(233, s), "ASCII 'T': accepted");
+        const Texture* t = tt.Get(233);
         Check(t && t->rgba[0] == 0x00000000u, "ASCII 'T': corner is transparent");
         Check(t && t->rgba[6 * 16 + 6] == kSweetie16[15],
               "ASCII 'T': center is palette[15]");
@@ -232,15 +236,15 @@ int main(int argc, char** argv)
             sl.append(16, 't');
             sl.push_back('\n');
         }
-        Check(tt.SetFromAscii(214, sl), "ASCII 't': accepted");
-        Check(tt.Get(214) && tt.Get(214)->rgba[0] == 0x00000000u,
+        Check(tt.SetFromAscii(234, sl), "ASCII 't': accepted");
+        Check(tt.Get(234) && tt.Get(234)->rgba[0] == 0x00000000u,
               "ASCII 't': transparent");
     }
 
     // --- 8c. ASCII 8x8 (Phase 5c-5a: спрайты меню/взрывов из assets/*.txt).
     {
-        Check(tt.SetFromAscii(215, MakeAscii(8)), "SetFromAscii(215, 8x8)");
-        const Texture* t = tt.Get(215);
+        Check(tt.SetFromAscii(235, MakeAscii(8)), "SetFromAscii(235, 8x8)");
+        const Texture* t = tt.Get(235);
         Check(t && t->w == 8 && t->h == 8, "ASCII: 8x8 size");
         if (t) {
             CheckEq(t->rgba[0], AsciiColor(0, 0), "ASCII 8x8 pixel (0,0)");
@@ -253,21 +257,21 @@ int main(int argc, char** argv)
             rows7.append(8, '0');
             rows7.push_back('\n');
         }
-        Check(!tt.SetFromAscii(216, rows7), "ASCII: 7 rows rejected");
+        Check(!tt.SetFromAscii(236, rows7), "ASCII: 7 rows rejected");
     }
 
     // --- 9. RemoveBySource: убираем только Code, атлас остаётся.
     {
         tt.RemoveBySource(TextureSource::Code);
-        Check(!tt.Get(200) && !tt.Get(201) && !tt.Get(202), "RemoveBySource(Code): removed");
-        Check(tt.Get(1) && tt.Get(65) && tt.Get(128), "RemoveBySource(Code): atlas intact");
-        CheckEq(tt.Count(), 128, "RemoveBySource(Code): count 128");
+        Check(!tt.Get(220) && !tt.Get(221) && !tt.Get(222), "RemoveBySource(Code): removed");
+        Check(tt.Get(1) && tt.Get(101) && tt.Get(200), "RemoveBySource(Code): atlas intact");
+        CheckEq(tt.Count(), 200, "RemoveBySource(Code): count 200");
     }
 
     // --- 10. BlitTexture (production-код): клиппинг слева/сверху и справа.
     {
-        Check(tt.SetFromAscii(203, MakeAscii(16)), "prepare texture 203 for blit");
-        const Texture* t = tt.Get(203);
+        Check(tt.SetFromAscii(237, MakeAscii(16)), "prepare texture 237 for blit");
+        const Texture* t = tt.Get(237);
 
         std::vector<uint32_t> buf(32 * 32, 0);
         BlitTexture(buf.data(), 32, 32, *t, -2, -3);
@@ -329,43 +333,43 @@ int main(int argc, char** argv)
     // конфликты не трогают таблицу.
     {
         TextureTable tt;
-        // "walls": PNG-атлас в ID 1..64 (как 'walls = atlas.png').
+        // "walls": PNG-атлас в ID 1..100 (как 'walls = atlas.png').
         Check(tt.LoadAtlasFromMemory(atlasBytes.data(), int(atlasBytes.size()), 64, 1),
-              "named: walls at 1..64");
-        CheckEq(tt.Count(), 64, "named: walls count 64");
+              "named: walls at 1..100");
+        CheckEq(tt.Count(), 100, "named: walls count 100");
 
         // "brick": ASCII-атлас — последовательные SetFromAscii с
-        // авто-ID (65, 66), как делает движок.
-        Check(tt.SetFromAscii(65, MakeAscii(16)), "named: brick tile 1 -> 65");
-        Check(tt.SetFromAscii(66, MakeAscii(16)), "named: brick tile 2 -> 66");
-        const Texture* b1 = tt.Get(65);
+        // авто-ID (101, 102), как делает движок.
+        Check(tt.SetFromAscii(101, MakeAscii(16)), "named: brick tile 1 -> 101");
+        Check(tt.SetFromAscii(102, MakeAscii(16)), "named: brick tile 2 -> 102");
+        const Texture* b1 = tt.Get(101);
         Check(b1 && b1->source == TextureSource::Code,
               "named: brick is Code source");
 
-        // Второй PNG-атлас "extra" с startId 67 -> 67..130.
-        Check(tt.LoadAtlasFromMemory(atlasBytes.data(), int(atlasBytes.size()), 64, 67),
-              "named: extra at 67..130");
-        CheckEq(tt.Count(), 130, "named: total count 130");
+        // Второй PNG-атлас "extra" с startId 103 -> 103..202.
+        Check(tt.LoadAtlasFromMemory(atlasBytes.data(), int(atlasBytes.size()), 64, 103),
+              "named: extra at 103..202");
+        CheckEq(tt.Count(), 202, "named: total count 202");
 
-        // Конфликт: startId пересекает занятый ID (65 = brick) -> ошибка,
+        // Конфликт: startId пересекает занятый ID (101 = brick) -> ошибка,
         // таблица не изменилась.
         const uint32_t before = tt.Get(1)->rgba[0];
-        Check(!tt.LoadAtlasFromMemory(atlasBytes.data(), int(atlasBytes.size()), 64, 65),
-              "named: startId=65 conflicts -> false");
-        CheckEq(tt.Count(), 130, "named: conflict left count unchanged");
+        Check(!tt.LoadAtlasFromMemory(atlasBytes.data(), int(atlasBytes.size()), 64, 101),
+              "named: startId=101 conflicts -> false");
+        CheckEq(tt.Count(), 202, "named: conflict left count unchanged");
         CheckEq(tt.Get(1)->rgba[0], before, "named: conflict left walls intact");
-        Check(tt.Get(65) && tt.Get(65)->source == TextureSource::Code,
+        Check(tt.Get(101) && tt.Get(101)->source == TextureSource::Code,
               "named: brick still Code after failed load");
 
-        // tile 32 -> 256 тайлов: 128..383 выходит за 255 -> ошибка.
+        // tile 32 -> 400 тайлов: 128..527 выходит за 255 -> ошибка.
         Check(!tt.LoadAtlasFromMemory(atlasBytes.data(), int(atlasBytes.size()), 32, 128),
               "named: tile 32 from startId 128 exceeds 255");
-        CheckEq(tt.Count(), 130, "named: out-of-range left count unchanged");
+        CheckEq(tt.Count(), 202, "named: out-of-range left count unchanged");
 
         // RemoveBySource(Atlas): PNG-атласы уходят, ASCII-атлас живёт.
         tt.RemoveBySource(TextureSource::Atlas);
         CheckEq(tt.Count(), 2, "named: only ASCII remains");
-        Check(tt.Get(65) && tt.Get(66),
+        Check(tt.Get(101) && tt.Get(102),
               "named: brick intact after atlas removal");
     }
 

@@ -32,7 +32,7 @@ void DrawSlider(string label, int value, bool selected, int y)
 {
     int col = selected ? PaletteColor(4) : PaletteColor(9);
     DrawText(label, 16, y, col);
-    DrawRect(100, y + 1, 120, 6, PaletteColor(9));
+    DrawRect(100, y + 1, 100, 6, PaletteColor(9));
     DrawRect(100, y + 1, value, 6, PaletteColor(4));
     DrawText("" + value + "%", 226, y, col);
 }
@@ -82,7 +82,7 @@ void drawDead()
     SetMinimap(false);
     DrawRect(0, 0, 320, 200, 0x99000000);
     DrawTextScaled("ВЫ ПОГИБЛИ", (320 - TextWidth("ВЫ ПОГИБЛИ", 2)) / 2, 24, 2,
-                    PaletteColor(8));
+                    PaletteColor(12));
     DrawMenuItem("НАЧАТЬ СНОВА", deadSel == 0, 84);
     DrawMenuItem("ЗАГРУЗИТЬ", deadSel == 1, 100);
     DrawText("Z — подтвердить", 4, 180, PaletteColor(12));

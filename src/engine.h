@@ -143,6 +143,18 @@ public:
         return m_levelPath.empty()
             ? m_cartridge.ceilings : m_activeLevel.ceilings;
     }
+    // Динамическая смена тайлов окружения (циклы атласа в скрипте): все
+    // клетки карты с At != 0 -> texId; непустые ячейки сеток floors/ceilings
+    // -> texId. false — сетка пуста или хост без активного мира.
+    bool SetWallTileEverywhere(uint8_t texId);
+    bool SetFloorTileEverywhere(uint8_t texId);
+    bool SetCeilingTileEverywhere(uint8_t texId);
+    // Отдельные ячейки (бассейны воды/лавы и т.п.): cx/cy — координаты клетки.
+    // Передача 0 = очистить ячейку (пол/потолок — вернуть default цвет; стена —
+    // удалить её, клетка станет проходимой!). false — вне карты/сетка пуста.
+    bool SetWallCell(int cx, int cy, uint8_t texId);
+    bool SetFloorCell(int cx, int cy, uint8_t texId);
+    bool SetCeilingCell(int cx, int cy, uint8_t texId);
     const PlayerState& Player() const;
     // Сущности мира (TDD §5.3/§8.4): из активного уровня (или корневого
     // картриджа); создаёт и меняет скрипт.

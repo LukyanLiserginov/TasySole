@@ -468,6 +468,54 @@ static int HostAtlasTile(const std::string& name, int tile)
     return it->second.first + (tile - 1);
 }
 
+// Динамическая смена тайлов окружения (циклы атласа в скрипте): все клетки
+// карты с At != 0 -> texId; непустые ячейки сеток floors/ceilings -> texId.
+// false — хост без активного мира или сетка пуста.
+static bool HostSetWallTileEverywhere(int texId)
+{
+    if (!g_host)
+        return false;
+    return g_host->SetWallTileEverywhere((uint8_t)texId);
+}
+
+static bool HostSetFloorTileEverywhere(int texId)
+{
+    if (!g_host)
+        return false;
+    return g_host->SetFloorTileEverywhere((uint8_t)texId);
+}
+
+static bool HostSetCeilingTileEverywhere(int texId)
+{
+    if (!g_host)
+        return false;
+    return g_host->SetCeilingTileEverywhere((uint8_t)texId);
+}
+
+// Отдельные ячейки окружения (бассейны воды/лавы и т.п.). Передача 0 =
+// очистить ячейку (пол/потолок — default цвет; стена — удалить, клетка
+// станет проходимой). false — вне карты или сетка пуста.
+static bool HostSetWallCell(int cx, int cy, int texId)
+{
+    if (!g_host)
+        return false;
+    return g_host->SetWallCell(cx, cy, (uint8_t)texId);
+}
+
+static bool HostSetFloorCell(int cx, int cy, int texId)
+{
+    if (!g_host)
+        return false;
+    return g_host->SetFloorCell(cx, cy, (uint8_t)texId);
+}
+
+static bool HostSetCeilingCell(int cx, int cy, int texId)
+{
+    if (!g_host)
+        return false;
+    return g_host->SetCeilingCell(cx, cy, (uint8_t)texId);
+}
+
 // Движение игрока для рейкастера. Рисовать скрипту нельзя:
 // 320x200x60 = 3.8 млн пикселей/сек из VM захлебнёт движок —
 // весь рейкастер рисуется в C++ (FrameRenderer::RenderWorld).
@@ -1145,6 +1193,14 @@ bool ScriptEngineHost::Init(const char* tsrcPath, FrameBuffer& frame)
     TS_REGISTER_GLOBAL(
         "int LoadAtlasNamed(const string &in, const string &in, int)", HostLoadAtlasNamed);
     TS_REGISTER_GLOBAL("int AtlasTile(const string &in, int)", HostAtlasTile);
+    // Динамическая смена тайлов окружения (циклы атласа в скрипте).
+    TS_REGISTER_GLOBAL("bool SetWallTileEverywhere(int)", HostSetWallTileEverywhere);
+    TS_REGISTER_GLOBAL("bool SetFloorTileEverywhere(int)", HostSetFloorTileEverywhere);
+    TS_REGISTER_GLOBAL("bool SetCeilingTileEverywhere(int)", HostSetCeilingTileEverywhere);
+    // Отдельные ячейки окружения (бассейны воды/лавы и т.п.).
+    TS_REGISTER_GLOBAL("bool SetWallCell(int, int, int)", HostSetWallCell);
+    TS_REGISTER_GLOBAL("bool SetFloorCell(int, int, int)", HostSetFloorCell);
+    TS_REGISTER_GLOBAL("bool SetCeilingCell(int, int, int)", HostSetCeilingCell);
     // Движение игрока (рейкастер): состояние в C++, скрипт только двигает.
     TS_REGISTER_GLOBAL("void MoveForward(float)", HostMoveForward);
     TS_REGISTER_GLOBAL("void MoveBackward(float)", HostMoveBackward);
@@ -1704,6 +1760,82 @@ void ScriptEngineHost::ResetPlayerToSpawn()
         }
     }
     g_player = p;
+}
+
+// Динамическая смена тайлов окружения: все клетки карты с At != 0 -> texId;
+// непустые ячейки сеток floors/ceilings -> texId. false — сетка пуста или
+// хост без активного мира. Активный мир = уровень (если загружен) или корень.
+bool ScriptEngineHost::SetWallTileEverywhere(uint8_t texId)
+{
+    WorldMap& map = m_levelPath.empty() ? m_cartridge.map : m_activeLevel.map;
+    if (!map.Valid())
+        return false;
+    for (int y = 0; y < map.h; ++y)
+        for (int x = 0; x < map.w; ++x)
+            if (map.At(x, y) != 0)
+                map.Set(x, y, texId);
+    return true;
+}
+
+bool ScriptEngineHost::SetFloorTileEverywhere(uint8_t texId)
+{
+    std::vector<uint8_t>& floors = m_levelPath.empty() ? m_cartridge.floors
+                                                       : m_activeLevel.floors;
+    if (floors.empty())
+        return false;
+    for (size_t i = 0; i < floors.size(); ++i)
+        if (floors[i] != 0)
+            floors[i] = texId;
+    return true;
+}
+
+bool ScriptEngineHost::SetCeilingTileEverywhere(uint8_t texId)
+{
+    std::vector<uint8_t>& ceilings = m_levelPath.empty() ? m_cartridge.ceilings
+                                                         : m_activeLevel.ceilings;
+    if (ceilings.empty())
+        return false;
+    for (size_t i = 0; i < ceilings.size(); ++i)
+        if (ceilings[i] != 0)
+            ceilings[i] = texId;
+    return true;
+}
+
+bool ScriptEngineHost::SetWallCell(int cx, int cy, uint8_t texId)
+{
+    WorldMap& map = m_levelPath.empty() ? m_cartridge.map : m_activeLevel.map;
+    if (!map.InBounds(cx, cy))
+        return false;
+    map.Set(cx, cy, texId);
+    return true;
+}
+
+bool ScriptEngineHost::SetFloorCell(int cx, int cy, uint8_t texId)
+{
+    const WorldMap& map = m_levelPath.empty() ? m_cartridge.map : m_activeLevel.map;
+    std::vector<uint8_t>& floors = m_levelPath.empty() ? m_cartridge.floors
+                                                       : m_activeLevel.floors;
+    if (!map.InBounds(cx, cy) || floors.empty())
+        return false;
+    size_t idx = static_cast<size_t>(cy) * map.w + cx;
+    if (idx >= floors.size())
+        return false;
+    floors[idx] = texId;
+    return true;
+}
+
+bool ScriptEngineHost::SetCeilingCell(int cx, int cy, uint8_t texId)
+{
+    const WorldMap& map = m_levelPath.empty() ? m_cartridge.map : m_activeLevel.map;
+    std::vector<uint8_t>& ceilings = m_levelPath.empty() ? m_cartridge.ceilings
+                                                         : m_activeLevel.ceilings;
+    if (!map.InBounds(cx, cy) || ceilings.empty())
+        return false;
+    size_t idx = static_cast<size_t>(cy) * map.w + cx;
+    if (idx >= ceilings.size())
+        return false;
+    ceilings[idx] = texId;
+    return true;
 }
 
 // Переход на уровень по имени из __levels__ (Phase 5c-4): перечитывает

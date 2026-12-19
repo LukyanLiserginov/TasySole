@@ -2,11 +2,6 @@
 # Роль .tslvl (steps.md §6): __map__ (обязательный), __spawn__,
 # __entities__, __floors__, __ceilings__. Легенды name:tile резолвятся
 # по атласам корневого картриджа.
-#
-# Declarative presets: __entities__ объявляет ТИПЫ (kind/collide/minimap),
-# а не экземпляры. Позиции — в легенде __map__ (G/H/D/K/B/E/N) или в коде
-# (SpawnEntity). HP задаётся в логике (update()); состояние двери —
-# SetEntityDoorState.
 
 __spawn__
 # Точка появления: центр клетки (1,1). Без __spawn__ — первая свободная
@@ -16,30 +11,26 @@ y: 1.5
 angle: 0
 
 __map__
-@=walls:1
-C=5
+@=general:7
+%=general:11
 G=guard
-H=health
 D=door
 K=key
-B=barrel
-E=exit
 N=npc
-@@@@@@@@
-@.....E@
-@....B.@
-@N..D..@
-@GC....@
-@......@
-@K...H.@
-@@@@@@@@
+W=wizard
+E=exit
+@@@@@@@@@@@@@@
+@......@....W@
+@..@...@.@N..@
+@......D.@@@@@
+@......@.....@
+@......%@@@..@
+@..K...@G....@
+@@@@@@@@@@@D@@
+@E...........@
+@@@@@@@@@@G@@@
 
 __entities__
-# Декларации типов: type = kind [collide:on|off] [minimap:<0..15>].
-# kind: wall — колонна/стена (DDA, блокирует движение и LOS);
-#       billboard — спрайт, обращённый к камере (не блокирует LOS).
-# collide — блокирует клетку (solid); minimap — цвет точки (Sweetie16).
-# Позиции — в легенде __map__; HP и state — в логике.
 guard  = billboard collide:off minimap:2
 health = billboard collide:off minimap:6
 door   = wall   collide:on  minimap:4
@@ -48,21 +39,14 @@ key    = billboard collide:off minimap:12
 barrel = billboard collide:on minimap:14
 exit   = billboard collide:off minimap:11
 npc    = billboard collide:off minimap:12
+wizard = billboard collide:off minimap:0
+
 
 __floors__
 # Пол (TDD §5.4): легенда символ -> ID + сетка тех же размеров, что __map__.
 # s — тайл 1 атласа walls, w — тайл 5 атласа walls; 0 — текстуры нет.
-s = walls:1
-w = walls:5
-00000000
-0sswwww0
-0sswwww0
-0sswwww0
-0sswwww0
-0sswwww0
-0sswwww0
-00000000
+FULL=floors:1
 
 __ceilings__
 # Потолок: вид FULL — все клетки тайл 8 атласа walls.
-FULL=walls:8
+FULL=floors:3

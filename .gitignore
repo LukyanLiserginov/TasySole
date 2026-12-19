@@ -49,7 +49,10 @@ sandbox_rec.tsrc
 sandbox_small.tsrc
 main.tsrc.bak
 
-# Legacy/unused assets folder (replaced by cartridge/atlases/atlas.png)
+# Local-only test cartridge (not for GitHub)
+cartridges/Test/
+
+# Legacy/unused assets folder (replaced by cartridges/AtlasPNG/atlas.png)
 assets/
 
 # Vendored archives (sources kept, zips not needed)

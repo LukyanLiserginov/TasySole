@@ -138,6 +138,11 @@ target_include_directories(tasysole_vfs PUBLIC ${CMAKE_SOURCE_DIR}/src)
 # без SDL); world.h — состояние мира; raycast.{h,cpp} — DDA-рейкастер без
 # SDL; vfs.{h,cpp} — диск/.tsol.
 
+# Картридж для сборки (единый источник для desktop и web): main.tsrc +
+# опциональные atlases/ + levels/ + logic/ в подпапке cartridges/<имя>.
+# По умолчанию Minimal — минимальный ASCII-картридж без PNG и уровней.
+set(TASYSOLE_CARTRIDGE_DIR "${CMAKE_SOURCE_DIR}/cartridges/Minimal"
+    CACHE PATH "Картридж для сборки: каталог с main.tsrc (+ atlases/ + levels/ + logic/)")
 if(EMSCRIPTEN)
     # -----------------------------------------------------------------------
     # Web-сборка (шаг 5c-8): tasysole_web -> index.html + index.js +
@@ -146,8 +151,6 @@ if(EMSCRIPTEN)
     # DesktopInput / AudioDevice, как в десктопной сборке.
     # TASYSOLE_WEB_USE_SDL=OFF — канвас-fallback без SDL.
     # -----------------------------------------------------------------------
-    set(TASYSOLE_CARTRIDGE_DIR "${CMAKE_SOURCE_DIR}/cartridge"
-        CACHE PATH "Картридж (единый источник для desktop и web): main.tsrc + atlases/ + levels/ + logic/")
     # Windows-пути с обратными слешами ломают LINK_FLAGS (\U = escape) —
     # приводим к прямым.
     string(REPLACE "\\" "/" TASYSOLE_SOURCE_FWD ${CMAKE_SOURCE_DIR})
@@ -224,28 +227,36 @@ else()
     # (STB_IMAGE_IMPLEMENTATION).
     target_include_directories(tasysole PRIVATE ${CMAKE_SOURCE_DIR}/third_party/stb)
 
-    # Копируем main.tsrc и SDL2.dll рядом с exe, чтобы запуск работал из любой папки.
+    # Копируем картридж рядом с exe, чтобы запуск работал из любой папки.
+    # main.tsrc обязателен; atlases/levels/logic и PNG в корне каталога —
+    # опциональные расширения (минимальный картридж их не имеет).
     add_custom_command(TARGET tasysole POST_BUILD
       COMMAND ${CMAKE_COMMAND} -E copy_if_different
-              ${CMAKE_SOURCE_DIR}/cartridge/main.tsrc $<TARGET_FILE_DIR:tasysole>)
+              ${TASYSOLE_CARTRIDGE_DIR}/main.tsrc $<TARGET_FILE_DIR:tasysole>)
     add_custom_command(TARGET tasysole POST_BUILD
       COMMAND ${CMAKE_COMMAND} -E copy_if_different
               ${SDL2_ROOT}/lib/x64/SDL2.dll $<TARGET_FILE_DIR:tasysole>)
-    add_custom_command(TARGET tasysole POST_BUILD
-      COMMAND ${CMAKE_COMMAND} -E copy_if_different
-              ${CMAKE_SOURCE_DIR}/cartridge/atlases/atlas.png $<TARGET_FILE_DIR:tasysole>)
-    # Phase 5c-4: уровни (__levels__ + .tslvl), фрагменты (__include__ + .tsinc).
-    # Пути относительные к main.tsrc; декларация 'walls = atlas.png' в
-    # atlases/world.tsinc резолвится относительно каталога фрагмента.
-    add_custom_command(TARGET tasysole POST_BUILD
-      COMMAND ${CMAKE_COMMAND} -E copy_directory
-              ${CMAKE_SOURCE_DIR}/cartridge/levels $<TARGET_FILE_DIR:tasysole>/levels)
-    add_custom_command(TARGET tasysole POST_BUILD
-      COMMAND ${CMAKE_COMMAND} -E copy_directory
-              ${CMAKE_SOURCE_DIR}/cartridge/atlases $<TARGET_FILE_DIR:tasysole>/atlases)
-    add_custom_command(TARGET tasysole POST_BUILD
-      COMMAND ${CMAKE_COMMAND} -E copy_directory
-              ${CMAKE_SOURCE_DIR}/cartridge/logic $<TARGET_FILE_DIR:tasysole>/logic)
+    file(GLOB TASYSOLE_CARTRIDGE_PNGS "${TASYSOLE_CARTRIDGE_DIR}/*.png")
+    foreach(png IN LISTS TASYSOLE_CARTRIDGE_PNGS)
+      add_custom_command(TARGET tasysole POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                ${png} $<TARGET_FILE_DIR:tasysole>)
+    endforeach()
+    if(EXISTS "${TASYSOLE_CARTRIDGE_DIR}/atlases")
+      add_custom_command(TARGET tasysole POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+                ${TASYSOLE_CARTRIDGE_DIR}/atlases $<TARGET_FILE_DIR:tasysole>/atlases)
+    endif()
+    if(EXISTS "${TASYSOLE_CARTRIDGE_DIR}/levels")
+      add_custom_command(TARGET tasysole POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+                ${TASYSOLE_CARTRIDGE_DIR}/levels $<TARGET_FILE_DIR:tasysole>/levels)
+    endif()
+    if(EXISTS "${TASYSOLE_CARTRIDGE_DIR}/logic")
+      add_custom_command(TARGET tasysole POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+                ${TASYSOLE_CARTRIDGE_DIR}/logic $<TARGET_FILE_DIR:tasysole>/logic)
+    endif()
 endif()
 
 # ---------------------------------------------------------------------------
@@ -260,14 +271,14 @@ target_include_directories(test_texture PRIVATE
     ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/third_party/stb)
 target_link_libraries(test_texture PRIVATE tasysole_vfs)
 add_test(NAME test_texture COMMAND test_texture
-         ${CMAKE_SOURCE_DIR}/cartridge/atlases/atlas.png)
+         ${CMAKE_SOURCE_DIR}/cartridges/AtlasPNG/atlas.png)
 
 add_executable(test_atlas tests/test_atlas.cpp src/texture.cpp)
 target_include_directories(test_atlas PRIVATE
     ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/third_party/stb)
 target_link_libraries(test_atlas PRIVATE tasysole_vfs)
 add_test(NAME test_atlas COMMAND test_atlas
-         ${CMAKE_SOURCE_DIR}/cartridge/atlases/atlas.png)
+         ${CMAKE_SOURCE_DIR}/cartridges/AtlasPNG/atlas.png)
 
 add_executable(test_raycaster tests/test_raycaster.cpp src/raycast.cpp src/texture.cpp)
 target_include_directories(test_raycaster PRIVATE
@@ -291,7 +302,7 @@ target_include_directories(check_sprites PRIVATE
     ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/third_party/stb)
 target_link_libraries(check_sprites PRIVATE tasysole_vfs)
 add_test(NAME check_sprites COMMAND check_sprites
-         ${CMAKE_SOURCE_DIR}/cartridge/main.tsrc)
+         ${CMAKE_SOURCE_DIR}/cartridges/RPG/main.tsrc)
 
 # Парсер .tsrc — без SDL/рендера.
 # texture.cpp нужен: парсер __atlases__ проверяет PNG через stbi_info.
@@ -301,7 +312,7 @@ add_executable(test_tsrc tests/test_tsrc.cpp src/tsrc.cpp src/texture.cpp
 target_include_directories(test_tsrc PRIVATE
     ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/third_party/stb)
 target_link_libraries(test_tsrc PRIVATE tasysole_vfs)
-add_test(NAME test_tsrc COMMAND test_tsrc ${CMAKE_SOURCE_DIR}/cartridge/main.tsrc)
+add_test(NAME test_tsrc COMMAND test_tsrc ${CMAKE_SOURCE_DIR}/cartridges/RPG/main.tsrc)
 
 # Аудио (шаг 6a): парсер __music__ + микшер/синтез — headless, без SDL.
 add_executable(test_audio tests/test_audio.cpp src/music.cpp src/audio.cpp)
@@ -388,7 +399,7 @@ add_executable(test_sandbox tests/test_sandbox.cpp
 target_link_libraries(test_sandbox PRIVATE angelscript tasysole_vfs)
 target_include_directories(test_sandbox PRIVATE
     ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/third_party/stb)
-add_test(NAME test_sandbox COMMAND test_sandbox ${CMAKE_SOURCE_DIR}/cartridge/main.tsrc)
+add_test(NAME test_sandbox COMMAND test_sandbox ${CMAKE_SOURCE_DIR}/cartridges/RPG/main.tsrc)
 
 # AngelScript portability (шаг 5c-7): GenericThunk + TS_REGISTER_GLOBAL_ON.
 # В обычной сборке — asCALL_CDECL, при TASYSOLE_FORCE_PORTABILITY —
@@ -405,5 +416,5 @@ target_link_libraries(test_tsol PRIVATE tasysole_vfs)
 target_include_directories(test_tsol PRIVATE
     ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/third_party/stb)
 add_test(NAME test_tsol COMMAND test_tsol
-         ${CMAKE_SOURCE_DIR}/cartridge/atlases/atlas.png)
+         ${CMAKE_SOURCE_DIR}/cartridges/AtlasPNG/atlas.png)
 endif()

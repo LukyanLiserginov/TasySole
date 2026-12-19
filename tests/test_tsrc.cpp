@@ -1465,92 +1465,81 @@ int main(int argc, char** argv)
                       Contains(c.code, "void updatePause()") &&
                       Contains(c.code, "void restartGame()"),
                   "shipped main.tsrc: fragment code merged");
-            // __atlases__ из atlases/world.tsinc: walls = atlas.png (64
-            // тайла), brick = ascii 16 (2 тайла, startId = 65),
-            // sprites = ascii 16 (5 тайлов, startId = 67),
-            // arrow = ascii 8 (1 тайл, startId = 72),
-            // boom = ascii 8 (2 тайла, startId = 73),
-            // npc = ascii 16 (1 тайл, startId = 75),
-            // staff = ascii 16 (6 тайлов, startId = 76),
-            // goblin = ascii 16 (1 тайл, startId = 82),
-            // boy = ascii 16 (1 тайл, startId = 83),
-            // portal = ascii 16 (1 тайл, startId = 84).
-            Check(c.atlases.size() == 10, "shipped main.tsrc: 10 atlases");
-            if (c.atlases.size() == 10) {
-                Check(c.atlases[0].name == "walls" && !c.atlases[0].isAscii &&
-                          c.atlases[0].file == "atlas.png" &&
+            // __atlases__ из atlases/world.tsinc: general = ascii 16
+            // (13 тайлов, startId=1), floors = ascii 16 (3 тайла, startId=14),
+            // wooden = ascii 16 (3 тайла, startId=17), sprites = ascii 16
+            // (5 тайлов, startId=20), staff = ascii 16 (6 тайлов, startId=25),
+            // arrow = ascii 8 (1 тайл, startId=31), boom = ascii 16 (2 тайла,
+            // startId=32), npc = ascii 16 (6 тайлов, startId=34).
+            Check(c.atlases.size() == 8, "shipped main.tsrc: 8 atlases");
+            if (c.atlases.size() == 8) {
+                Check(c.atlases[0].name == "general" && c.atlases[0].isAscii &&
+                          c.atlases[0].tileSize == 16 &&
                           c.atlases[0].startId == 1 &&
-                          c.atlases[0].tileCount == 64,
-                      "shipped main.tsrc: walls = atlas.png (startId=1)");
-                Check(c.atlases[1].name == "brick" && c.atlases[1].isAscii &&
+                          c.atlases[0].tileCount == 13,
+                       "shipped main.tsrc: general = ascii 16 (startId=1)");
+                Check(c.atlases[1].name == "floors" && c.atlases[1].isAscii &&
                           c.atlases[1].tileSize == 16 &&
-                          c.atlases[1].startId == 65 &&
-                          c.atlases[1].tileCount == 2,
-                      "shipped main.tsrc: brick = ascii 16");
-                Check(c.atlases[2].name == "sprites" && c.atlases[2].isAscii &&
+                          c.atlases[1].startId == 14 &&
+                          c.atlases[1].tileCount == 3,
+                       "shipped main.tsrc: floors = ascii 16 (startId=14)");
+                Check(c.atlases[2].name == "wooden" && c.atlases[2].isAscii &&
                           c.atlases[2].tileSize == 16 &&
-                          c.atlases[2].startId == 67 &&
-                          c.atlases[2].tileCount == 5,
-                      "shipped main.tsrc: sprites = ascii 16 (startId=67)");
-                Check(c.atlases[3].name == "arrow" && c.atlases[3].isAscii &&
-                          c.atlases[3].tileSize == 8 &&
-                          c.atlases[3].startId == 72 &&
-                          c.atlases[3].tileCount == 1,
-                      "shipped main.tsrc: arrow = ascii 8 (startId=72)");
-                Check(c.atlases[4].name == "boom" && c.atlases[4].isAscii &&
-                          c.atlases[4].tileSize == 8 &&
-                          c.atlases[4].startId == 73 &&
-                          c.atlases[4].tileCount == 2,
-                      "shipped main.tsrc: boom = ascii 8 (startId=73)");
-                Check(c.atlases[5].name == "npc" && c.atlases[5].isAscii &&
-                          c.atlases[5].tileSize == 16 &&
-                          c.atlases[5].startId == 75 &&
+                          c.atlases[2].startId == 17 &&
+                          c.atlases[2].tileCount == 3,
+                       "shipped main.tsrc: wooden = ascii 16 (startId=17)");
+                Check(c.atlases[3].name == "sprites" && c.atlases[3].isAscii &&
+                          c.atlases[3].tileSize == 16 &&
+                          c.atlases[3].startId == 20 &&
+                          c.atlases[3].tileCount == 5,
+                       "shipped main.tsrc: sprites = ascii 16 (startId=20)");
+                Check(c.atlases[4].name == "staff" && c.atlases[4].isAscii &&
+                          c.atlases[4].tileSize == 16 &&
+                          c.atlases[4].startId == 25 &&
+                          c.atlases[4].tileCount == 6,
+                       "shipped main.tsrc: staff = ascii 16 (startId=25)");
+                Check(c.atlases[5].name == "arrow" && c.atlases[5].isAscii &&
+                          c.atlases[5].tileSize == 8 &&
+                          c.atlases[5].startId == 31 &&
                           c.atlases[5].tileCount == 1,
-                      "shipped main.tsrc: npc = ascii 16 (startId=75)");
-                Check(c.atlases[6].name == "staff" && c.atlases[6].isAscii &&
+                       "shipped main.tsrc: arrow = ascii 8 (startId=31)");
+                Check(c.atlases[6].name == "boom" && c.atlases[6].isAscii &&
                           c.atlases[6].tileSize == 16 &&
-                          c.atlases[6].startId == 76 &&
-                          c.atlases[6].tileCount == 6,
-                       "shipped main.tsrc: staff = ascii 16 (startId=76)");
-                Check(c.atlases[7].name == "goblin" && c.atlases[7].isAscii &&
+                          c.atlases[6].startId == 32 &&
+                          c.atlases[6].tileCount == 2,
+                       "shipped main.tsrc: boom = ascii 16 (startId=32)");
+                Check(c.atlases[7].name == "npc" && c.atlases[7].isAscii &&
                           c.atlases[7].tileSize == 16 &&
-                          c.atlases[7].startId == 82 &&
-                          c.atlases[7].tileCount == 1,
-                       "shipped main.tsrc: goblin = ascii 16 (startId=82)");
-                Check(c.atlases[8].name == "boy" && c.atlases[8].isAscii &&
-                          c.atlases[8].tileSize == 16 &&
-                          c.atlases[8].startId == 83 &&
-                          c.atlases[8].tileCount == 1,
-                       "shipped main.tsrc: boy = ascii 16 (startId=83)");
-                Check(c.atlases[9].name == "portal" && c.atlases[9].isAscii &&
-                          c.atlases[9].tileSize == 16 &&
-                          c.atlases[9].startId == 84 &&
-                          c.atlases[9].tileCount == 1,
-                       "shipped main.tsrc: portal = ascii 16 (startId=84)");
+                          c.atlases[7].startId == 34 &&
+                          c.atlases[7].tileCount == 6,
+                       "shipped main.tsrc: npc = ascii 16 (startId=34)");
             }
-            // __sprites__: guard -> 82 (goblin:1), health -> 68,
-            // key -> 69, door -> 70, exit -> 84 (portal:1), npc -> 83
-            // (boy:1).
-            Check(c.sprites.size() == 6, "shipped main.tsrc: 6 sprite decls");
-            if (c.sprites.size() == 6) {
+            // __sprites__: guard -> 39 (npc:6), health -> 21 (sprites:2),
+            // key -> 22 (sprites:3), door -> 12 (general:12), exit -> 24
+            // (sprites:5), npc -> 37 (npc:4), wizard -> 38 (npc:5).
+            Check(c.sprites.size() == 7, "shipped main.tsrc: 7 sprite decls");
+            if (c.sprites.size() == 7) {
                 Check(c.sprites[0].type == "guard" &&
-                          c.sprites[0].textureId == 82,
-                      "shipped main.tsrc: guard = goblin:1");
+                          c.sprites[0].textureId == 39,
+                       "shipped main.tsrc: guard = npc:6");
                 Check(c.sprites[1].type == "health" &&
-                          c.sprites[1].textureId == 68,
-                      "shipped main.tsrc: health = sprites:2");
+                          c.sprites[1].textureId == 21,
+                       "shipped main.tsrc: health = sprites:2");
                 Check(c.sprites[2].type == "key" &&
-                          c.sprites[2].textureId == 69,
-                      "shipped main.tsrc: key = sprites:3");
+                          c.sprites[2].textureId == 22,
+                       "shipped main.tsrc: key = sprites:3");
                 Check(c.sprites[3].type == "door" &&
-                          c.sprites[3].textureId == 70,
-                      "shipped main.tsrc: door = sprites:4");
+                          c.sprites[3].textureId == 12,
+                       "shipped main.tsrc: door = general:12");
                 Check(c.sprites[4].type == "exit" &&
-                          c.sprites[4].textureId == 84,
-                      "shipped main.tsrc: exit = portal:1");
+                          c.sprites[4].textureId == 24,
+                       "shipped main.tsrc: exit = sprites:5");
                 Check(c.sprites[5].type == "npc" &&
-                          c.sprites[5].textureId == 83,
-                      "shipped main.tsrc: npc = boy:1");
+                          c.sprites[5].textureId == 37,
+                       "shipped main.tsrc: npc = npc:4");
+                Check(c.sprites[6].type == "wizard" &&
+                          c.sprites[6].textureId == 38,
+                       "shipped main.tsrc: wizard = npc:5");
             }
             // Без __map__ в корне — fallback demo-карта + warning.
             Check(c.mapFromDemo && c.map.w == 8 && c.map.h == 8,
@@ -1579,11 +1568,11 @@ int main(int argc, char** argv)
                          lib.Find("dead") != nullptr,
                       "shipped main.tsrc: 4 songs parsed");
                 if (lib.songs.size() == 4) {
-                    Check(lib.songs[0].bpm == 90 && lib.songs[0].loop,
-                          "shipped main.tsrc: menu bpm=90 loop");
+                    Check(lib.songs[0].bpm == 60 && lib.songs[0].loop,
+                          "shipped main.tsrc: menu bpm=60 loop");
                     Check(lib.songs[1].bpm == 120 && lib.songs[1].loop &&
-                              lib.songs[1].tracks.size() == 4,
-                          "shipped main.tsrc: dungeon bpm=120, 4 tracks");
+                              lib.songs[1].tracks.size() == 3,
+                          "shipped main.tsrc: dungeon bpm=120, 3 tracks");
                     Check(lib.songs[2].loop == false,
                           "shipped main.tsrc: win not looped");
                     Check(lib.songs[3].bpm == 100 && lib.songs[3].loop == false,
@@ -1602,54 +1591,61 @@ int main(int argc, char** argv)
             Level l1;
             std::string lerr;
             if (LoadLevelFile((base + "levels/level1.tslvl").c_str(), l1,
-                             lerr, c.atlases)) {
+                              lerr, c.atlases)) {
                 Check(true, "shipped level1.tslvl loads");
-                Check(l1.map.w == 8 && l1.map.h == 8, "level1: map 8x8");
-                Check(l1.map.cells[0] == 1 && l1.map.cells[34] == 5,
-                      "level1: @=walls:1 -> 1, C=5 -> 5");
-                Check(l1.entities.size() == 7, "level1: 7 entities");
-                if (l1.entities.size() == 7) {
+                Check(l1.map.w == 14 && l1.map.h == 10, "level1: map 14x10");
+                // @=general:7 -> general startId=1 tile 7 -> id 7;
+                // %=general:11 -> id 11 (клетка x=7,y=5 -> idx 77).
+                Check(l1.map.cells[0] == 7 && l1.map.cells[77] == 11,
+                      "level1: @=general:7 -> 7, %=general:11 -> 11");
+                Check(l1.entities.size() == 8, "level1: 8 entities");
+                if (l1.entities.size() == 8) {
                     // Порядок row-major по карте level1:
-                    // E(6,1) B(5,2) N(1,3) D(4,3) G(1,4) K(1,6) H(5,6).
-                    Check(l1.entities[0].type == "exit" &&
-                              l1.entities[0].x == 6.5f &&
+                    // W(12,1) N(10,2) D(7,3) K(3,6) G(8,6) D(11,7) E(1,8) G(10,9).
+                    Check(l1.entities[0].type == "wizard" &&
+                              l1.entities[0].x == 12.5f &&
                               l1.entities[0].y == 1.5f,
-                          "level1: exit at 6.5 1.5");
-                    Check(l1.entities[1].type == "barrel" &&
-                              l1.entities[1].x == 5.5f &&
+                           "level1: wizard at 12.5 1.5");
+                    Check(l1.entities[1].type == "npc" &&
+                              l1.entities[1].x == 10.5f &&
                               l1.entities[1].y == 2.5f,
-                          "level1: barrel at 5.5 2.5");
-                    Check(l1.entities[2].type == "npc" &&
-                              l1.entities[2].x == 1.5f &&
+                           "level1: npc at 10.5 2.5");
+                    Check(l1.entities[2].type == "door" &&
+                              l1.entities[2].x == 7.5f &&
                               l1.entities[2].y == 3.5f,
-                          "level1: npc at 1.5 3.5");
-                    Check(l1.entities[3].type == "door" &&
-                              l1.entities[3].x == 4.5f &&
-                              l1.entities[3].y == 3.5f &&
-                              l1.entities[3].state == 0.0f,
-                          "level1: door at 4.5 3.5 (closed)");
+                           "level1: door at 7.5 3.5");
+                    Check(l1.entities[3].type == "key" &&
+                              l1.entities[3].x == 3.5f &&
+                              l1.entities[3].y == 6.5f,
+                           "level1: key at 3.5 6.5");
                     Check(l1.entities[4].type == "guard" &&
-                              l1.entities[4].x == 1.5f &&
-                              l1.entities[4].y == 4.5f,
-                          "level1: guard at 1.5 4.5");
-                    Check(l1.entities[5].type == "key" &&
-                              l1.entities[5].x == 1.5f &&
-                              l1.entities[5].y == 6.5f,
-                          "level1: key at 1.5 6.5");
-                    Check(l1.entities[6].type == "health" &&
-                              l1.entities[6].x == 5.5f &&
-                              l1.entities[6].y == 6.5f,
-                          "level1: health at 5.5 6.5");
+                              l1.entities[4].x == 8.5f &&
+                              l1.entities[4].y == 6.5f,
+                           "level1: guard at 8.5 6.5");
+                    Check(l1.entities[5].type == "door" &&
+                              l1.entities[5].x == 11.5f &&
+                              l1.entities[5].y == 7.5f,
+                           "level1: door at 11.5 7.5");
+                    Check(l1.entities[6].type == "exit" &&
+                              l1.entities[6].x == 1.5f &&
+                              l1.entities[6].y == 8.5f,
+                           "level1: exit at 1.5 8.5");
+                    Check(l1.entities[7].type == "guard" &&
+                              l1.entities[7].x == 10.5f &&
+                              l1.entities[7].y == 9.5f,
+                           "level1: guard at 10.5 9.5");
                 }
-                Check(l1.hasFloors && l1.floors.size() == 64 &&
-                          l1.floors[9] == 1 && l1.floors[11] == 5,
-                      "level1: floors s/w -> 1/5");
-                Check(l1.hasCeilings && l1.ceilings.size() == 64 &&
-                          l1.ceilings[0] == 8,
-                      "level1: ceilings FULL=walls:8 -> 8");
+                // FULL=floors:1 -> floors startId=14 tile 1 -> id 14.
+                Check(l1.hasFloors && l1.floors.size() == 140 &&
+                          l1.floors[0] == 14,
+                       "level1: floors FULL=floors:1 -> 14");
+                // FULL=floors:3 -> id 16.
+                Check(l1.hasCeilings && l1.ceilings.size() == 140 &&
+                          l1.ceilings[0] == 16,
+                       "level1: ceilings FULL=floors:3 -> 16");
                 Check(l1.hasSpawn && l1.spawnX == 1.5f && l1.spawnY == 1.5f &&
                           l1.spawnAngle == 0.0f,
-                      "level1: spawn 1.5 1.5 angle 0");
+                       "level1: spawn 1.5 1.5 angle 0");
             } else {
                 std::printf("      level1 error: %s\n", lerr.c_str());
                 Check(false, "shipped level1.tslvl loads");
@@ -1657,42 +1653,118 @@ int main(int argc, char** argv)
 
             Level l2;
             if (LoadLevelFile((base + "levels/level2.tslvl").c_str(), l2,
-                             lerr, c.atlases)) {
+                              lerr, c.atlases)) {
                 Check(true, "shipped level2.tslvl loads");
-                Check(l2.map.w == 10 && l2.map.h == 8, "level2: map 10x8");
-                // C в строке 2 (idx 23/24), внутренняя перегородка @
-                // в строках 3-4 (idx 34/43).
-                Check(l2.map.cells[0] == 1 && l2.map.cells[23] == 5 &&
-                          l2.map.cells[34] == 1,
-                      "level2: @=walls:1 -> 1, C=5 -> 5");
-                Check(l2.entities.size() == 3, "level2: 3 entities");
-                if (l2.entities.size() == 3) {
+                Check(l2.map.w == 20 && l2.map.h == 20, "level2: map 20x20");
+                // @=general:1 -> id 1; C=wooden:2 -> wooden startId=17 tile 2 -> id 18.
+                Check(l2.map.cells[0] == 1, "level2: @=general:1 -> 1");
+                Check(l2.entities.size() == 21, "level2: 21 entities");
+                if (l2.entities.size() == 21) {
                     // Порядок row-major по карте level2:
-                    // H(6,2) G(2,5) E(8,6).
-                    Check(l2.entities[0].type == "health" &&
-                              l2.entities[0].x == 6.5f &&
-                              l2.entities[0].y == 2.5f,
-                          "level2: health at 6.5 2.5");
-                    Check(l2.entities[1].type == "guard" &&
-                              l2.entities[1].x == 2.5f &&
-                              l2.entities[1].y == 5.5f,
-                          "level2: guard at 2.5 5.5");
-                    Check(l2.entities[2].type == "exit" &&
-                              l2.entities[2].x == 8.5f &&
-                              l2.entities[2].y == 6.5f,
-                          "level2: exit at 8.5 6.5");
+                    // G(8,1) D(14,1) D(5,2) G(15,4) G(2,5) G(7,5) G(12,5)
+                    // D(17,6) D(2,9) G(7,9) G(12,9) D(8,11) G(14,11)
+                    // G(2,14) G(7,14) G(11,14) G(17,14) D(17,15) E(1,17)
+                    // G(4,17) G(17,17).
+                    Check(l2.entities[0].type == "guard" &&
+                              l2.entities[0].x == 8.5f &&
+                              l2.entities[0].y == 1.5f,
+                           "level2: guard at 8.5 1.5");
+                    Check(l2.entities[1].type == "door" &&
+                              l2.entities[1].x == 14.5f &&
+                              l2.entities[1].y == 1.5f,
+                           "level2: door at 14.5 1.5");
+                    Check(l2.entities[2].type == "door" &&
+                              l2.entities[2].x == 5.5f &&
+                              l2.entities[2].y == 2.5f,
+                           "level2: door at 5.5 2.5");
+                    Check(l2.entities[3].type == "guard" &&
+                              l2.entities[3].x == 15.5f &&
+                              l2.entities[3].y == 4.5f,
+                           "level2: guard at 15.5 4.5");
+                    Check(l2.entities[4].type == "guard" &&
+                              l2.entities[4].x == 2.5f &&
+                              l2.entities[4].y == 5.5f,
+                           "level2: guard at 2.5 5.5");
+                    Check(l2.entities[5].type == "guard" &&
+                              l2.entities[5].x == 7.5f &&
+                              l2.entities[5].y == 5.5f,
+                           "level2: guard at 7.5 5.5");
+                    Check(l2.entities[6].type == "guard" &&
+                              l2.entities[6].x == 12.5f &&
+                              l2.entities[6].y == 5.5f,
+                           "level2: guard at 12.5 5.5");
+                    Check(l2.entities[7].type == "door" &&
+                              l2.entities[7].x == 17.5f &&
+                              l2.entities[7].y == 6.5f,
+                           "level2: door at 17.5 6.5");
+                    Check(l2.entities[8].type == "door" &&
+                              l2.entities[8].x == 2.5f &&
+                              l2.entities[8].y == 9.5f,
+                           "level2: door at 2.5 9.5");
+                    Check(l2.entities[9].type == "guard" &&
+                              l2.entities[9].x == 7.5f &&
+                              l2.entities[9].y == 9.5f,
+                           "level2: guard at 7.5 9.5");
+                    Check(l2.entities[10].type == "guard" &&
+                              l2.entities[10].x == 12.5f &&
+                              l2.entities[10].y == 9.5f,
+                           "level2: guard at 12.5 9.5");
+                    Check(l2.entities[11].type == "door" &&
+                              l2.entities[11].x == 8.5f &&
+                              l2.entities[11].y == 11.5f,
+                           "level2: door at 8.5 11.5");
+                    Check(l2.entities[12].type == "guard" &&
+                              l2.entities[12].x == 14.5f &&
+                              l2.entities[12].y == 11.5f,
+                           "level2: guard at 14.5 11.5");
+                    Check(l2.entities[13].type == "guard" &&
+                              l2.entities[13].x == 2.5f &&
+                              l2.entities[13].y == 14.5f,
+                           "level2: guard at 2.5 14.5");
+                    Check(l2.entities[14].type == "guard" &&
+                              l2.entities[14].x == 7.5f &&
+                              l2.entities[14].y == 14.5f,
+                           "level2: guard at 7.5 14.5");
+                    Check(l2.entities[15].type == "guard" &&
+                              l2.entities[15].x == 11.5f &&
+                              l2.entities[15].y == 14.5f,
+                           "level2: guard at 11.5 14.5");
+                    Check(l2.entities[16].type == "guard" &&
+                              l2.entities[16].x == 17.5f &&
+                              l2.entities[16].y == 14.5f,
+                           "level2: guard at 17.5 14.5");
+                    Check(l2.entities[17].type == "door" &&
+                              l2.entities[17].x == 17.5f &&
+                              l2.entities[17].y == 15.5f,
+                           "level2: door at 17.5 15.5");
+                    Check(l2.entities[18].type == "exit" &&
+                              l2.entities[18].x == 1.5f &&
+                              l2.entities[18].y == 17.5f,
+                           "level2: exit at 1.5 17.5");
+                    Check(l2.entities[19].type == "guard" &&
+                              l2.entities[19].x == 4.5f &&
+                              l2.entities[19].y == 17.5f,
+                           "level2: guard at 4.5 17.5");
+                    Check(l2.entities[20].type == "guard" &&
+                              l2.entities[20].x == 17.5f &&
+                              l2.entities[20].y == 17.5f,
+                           "level2: guard at 17.5 17.5");
                 }
-                Check(l2.hasFloors && l2.floors.size() == 80,
-                      "level2: floors 10x8");
-                Check(l2.hasCeilings && l2.ceilings.size() == 80 &&
-                          l2.ceilings[0] == 8,
-                      "level2: ceilings FULL=walls:8 -> 8");
+                // FULL=wooden:3 -> wooden startId=17 tile 3 -> id 19.
+                Check(l2.hasFloors && l2.floors.size() == 400 &&
+                          l2.floors[0] == 19,
+                       "level2: floors FULL=wooden:3 -> 19");
+                // FULL=general:3 -> general startId=1 tile 3 -> id 3.
+                Check(l2.hasCeilings && l2.ceilings.size() == 400 &&
+                          l2.ceilings[0] == 3,
+                       "level2: ceilings FULL=general:3 -> 3");
                 Check(l2.hasSpawn && l2.spawnX == 1.5f && l2.spawnY == 1.5f,
-                      "level2: spawn 1.5 1.5");
+                       "level2: spawn 1.5 1.5");
             } else {
                 std::printf("      level2 error: %s\n", lerr.c_str());
                 Check(false, "shipped level2.tslvl loads");
             }
+
         } else {
             std::printf("      load error: %s\n", error.c_str());
             Check(false, "shipped main.tsrc loads");

@@ -183,10 +183,10 @@ int main(int argc, char** argv)
         }
     }
 
-    // --- 2. Реальный атлас: ID 1..64, BlitTexture по нативному размеру.
+    // --- 2. Реальный атлас: ID 1..100, BlitTexture по нативному размеру.
     TextureTable tt;
-    Check(tt.LoadAtlas(atlasPath, kTile, 1), "real atlas loaded (IDs 1..64)");
-    Check(tt.Count() == 64, "real atlas: 64 textures");
+    Check(tt.LoadAtlas(atlasPath, kTile, 1), "real atlas loaded (IDs 1..100)");
+    Check(tt.Count() == 100, "real atlas: 100 textures");
     const Texture* t0 = tt.Get(1);
     const Texture* t1 = tt.Get(2);
     Check(t0 && t1, "real atlas: textures 1 and 2 exist");
@@ -224,8 +224,8 @@ int main(int argc, char** argv)
 
     // Нет текстуры по ID — no-op.
     std::vector<uint32_t> buf4(kWidth * kHeight, 0);
-    const Texture* missing = tt.Get(64 + 1);
-    Check(missing == nullptr, "ID 65 missing");
+    const Texture* missing = tt.Get(100 + 1);
+    Check(missing == nullptr, "ID 101 missing");
     if (missing)
         BlitTexture(buf4.data(), kWidth, kHeight, *missing, 0, 0);
     CheckEq(buf4[0], 0u, "missing texture is no-op");

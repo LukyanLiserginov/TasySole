@@ -1,0 +1,53 @@
+# TasySole — уровень 2 (Phase 5c-4).
+# Другая карта: 10x8, внутренняя перегородка, exit ведёт обратно на level1.
+
+__spawn__
+x: 1.5
+y: 1.5
+angle: 0
+
+__map__
+@=general:1
+C=wooden:2
+D=door
+G=guard
+E=exit
+H=health
+K=key
+
+@@@@@@@@@@@@@@@@@@@@
+@....@..G.....D....@
+@....D........@....@
+@....@@@@@@@@@@....@
+@....@........@G...@
+@.G..@.G....G.@....@
+@@@@@@..@..@..@@@D@@
+@..................@
+@..................@
+@@D@@@.G....G.@@@@@@
+@....@@@@@@@@@@....@
+@.......D.....G....@
+@....@@@@@@@@@@....@
+@....@........@....@
+@.G..@.G...G..@..G.@
+@@@@@@........@@@D@@
+@.......@..@.......@
+@E..G............G.@
+@..................@
+@@@@@@@@@@@@@@@@@@@@
+
+__entities__
+# Сущности уровня: guard, health, exit (переход обратно на level1).
+guard  = billboard collide:off minimap:2
+health = billboard collide:off minimap:6
+door   = wall   collide:on  minimap:4
+key    = billboard collide:off minimap:12
+exit   = billboard collide:off minimap:11
+
+__floors__
+# Пол: s — тайл 1 атласа walls, w — тайл 5 атласа walls; 0 — текстуры нет.
+FULL=wooden:3
+
+__ceilings__
+# Потолок: вид FULL — все клетки тайл 8 атласа walls.
+FULL=general:3

@@ -1,0 +1,91 @@
+__meta__
+# Картридж TasySole: минимальный пример использования PNG-атласа.
+# Комната из тайлов атласа atlas.png в этом же каталоге (64x64, 10x10 сетка).
+title: Atlas PNG Demo
+author: TasySole
+version: 0.1a
+api: 1
+atlas_tile: 64
+bpm: 120
+
+__map__
+@=tiles:1
+@@@@@@@@@@
+@........@
+@........@
+@........@
+@........@
+@........@
+@@@@@@@@@@
+
+__floors__
+FULL=tiles:2
+
+__ceilings__
+FULL=tiles:100
+
+__atlases__
+# Именованный атлас из PNG рядом с main.tsrc (путь относителен к корню картриджа).
+tiles = atlas.png
+
+__code__
+const float MOVE_SPEED = 3.0;
+const float ROT_SPEED = 1.5;
+
+const float ENV_PERIOD = 0.1;
+
+const int ENV_START = 1;
+// Тайл «воды» для бассейна в полу (отдельные клетки переприменяются после
+// каждого цикла окружения — см. applyWaterPool()).
+const int WATER_TILE = 46;
+float envTimer = 0.0;
+int envTile = ENV_START;
+
+void applyWaterPool()
+{
+    int w = AtlasTile("tiles", WATER_TILE);
+    if (w == 0)
+        return;
+    SetFloorCell(4, 2, w);
+    SetFloorCell(5, 2, w);
+    SetFloorCell(4, 3, w);
+    SetFloorCell(5, 3, w);
+}
+
+void init()
+{
+    Print("AtlasPNG demo loaded");
+    applyWaterPool();
+}
+
+void update(float dt)
+{
+    if (IsButtonDown(BTN_UP))
+        MoveForward(MOVE_SPEED * dt);
+    if (IsButtonDown(BTN_DOWN))
+        MoveBackward(MOVE_SPEED * dt);
+    if (IsButtonDown(BTN_LEFT))
+        Rotate(-ROT_SPEED * dt);
+    if (IsButtonDown(BTN_RIGHT))
+        Rotate(ROT_SPEED * dt);
+
+    envTimer = envTimer + dt;
+    if (envTimer >= ENV_PERIOD)
+    {
+        envTimer = envTimer - ENV_PERIOD;
+        int next = envTile + 1;
+        if (next > 100)
+            next = 1;
+        int tex = AtlasTile("tiles", next);
+        if (tex != 0)
+        {
+            SetWallTileEverywhere(tex);
+            SetFloorTileEverywhere(tex>99?1:tex+1);
+            SetCeilingTileEverywhere(tex<2?100:tex-1);
+        }
+        envTile = next;
+        // Бассейн воды переприменяем после цикла — массовое переключение
+        // тайлов сотрёт его, поэтому он ставится заново каждый раз.
+        applyWaterPool();
+    }
+}

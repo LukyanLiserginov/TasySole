@@ -9,14 +9,14 @@ atlas_tile: 64
 bpm: 120
 
 __levels__
-# Уровни (Phase 5c-4, steps.md §6): start = name; name = path.tslvl.
+# Уровни: start = name; name = path.tslvl.
 # Пути относительные к main.tsrc.
 start = level1
 level1 = levels/level1.tslvl
 level2 = levels/level2.tslvl
 
 __include__
-# Фрагменты (Phase 5c-4, steps.md §6): атласы/спрайты и логика.
+# Фрагменты: атласы/спрайты и логика.
 atlases/world.tsinc
 logic/helpers.tsinc
 logic/enemies.tsinc
@@ -31,17 +31,16 @@ __music__
 # Клетка: '.' — пауза, '~' — продлить предыдущую ноту на одну 16-ю,
 # нота [A-G](#|s|b)[0-8] (Fs5 = F#5), аккорд до 4 нот через '+',
 # барабаны k/s/h/o — только в nz-треках. Шаг = 16-я доля (60/bpm/4 с).
-name=menu bpm=90 loop=1
-# Меню: спокойная петля — tri-подложка, sin-мелодия, sq-арпеджио.
-pad tri C4+G4 ~ ~ ~ ~ A3+E4 ~ ~ ~ ~ F3+Cs4 ~ ~ ~ ~
-mel sin E4 ~ ~ ~ G4 ~ ~ ~ A4 ~ ~ ~ G4 ~ ~ ~
-arp sq C5 . E5 . G5 . E5 . C5 . E5 . G5 .
+name=menu bpm=60 loop=1
+pad tri A3 C4 E4 C4 A3 C4 E4 C4 F3 A3 C4 A3 F3 A3 C4 A3 G3 B3 D4 B3 G3 B3 D4 B3 E3 G3 B3 G3 E3 G3 B3 G3 A3 C4 E4 C4 A3 C4 E4 C4 F3 A3 C4 A3 F3 A3 C4 A3 G3 B3 D4 B3 G3 B3 D4 B3 E3 G3 B3 G3 E3 G3 B3 G3
+bass saw A2 . . A2 A1 . . A2 F2 . . F2 F1 . . F2 G2 . . G2 G1 . . G2 E2 . . E2 E1 . . E2 A2 . . A2 A1 . . A2 F2 . . F2 F1 . . F2 G2 . . G2 G1 . . G2 E2 . . E2 E1 . . E2
+lead sin . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . E4+B4+G4 ~ ~ ~ ~ ~ ~ ~ F4+A4+C5 ~ ~ ~ ~ ~ ~ ~ G4+B4+D5 ~ ~ ~ ~ ~ ~ ~ E4+G4+B4 ~ ~ ~ ~ ~ ~ ~
+drums nz k . h k s . h . k . h k s . h . k . h k s . h . k . h k s . h . k . h k s . h . k . h k s . h . k . h k s . h . k . h k s . h .
 name=dungeon bpm=120 loop=1
 # Dungeon: квадратный лид, tri-подложка, saw-бас, барабаны (nz).
-lead sq E4 ~ G4 ~ A4 ~ Bb4 ~ E4 ~ G4 ~ A4 ~ Bb4 ~ E4 ~ G4 ~ A4 ~ Bb4 ~
-pad tri C3+G3 ~ ~ ~ ~ A2+E3 ~ ~ ~ ~ F2+Cs3 ~ ~ ~ ~ C3+G3 ~ ~ ~ ~
-bass saw C3 . . . G2 . . . A2 . . . F2 . . . C3 . . . G2 . . .
-drums nz k . h . k . s h . k . h . k . s h o
+pad tri G4 C4 E4 C4 G4 C4 E4 C4 G4 E4 G4 C4 E4 ~ ~ ~ F4+A4+C5 ~ F4 ~ A4 ~ ~ F4 F4 A4 A4 C5 ~ ~ ~ ~ G4+B4+D5 ~ G4 ~ B4 ~ ~ G4 G4 B4 B4 D5 ~ ~ ~ ~ G4 ~ C4 ~ E4 ~ C4 ~ G4 ~ C4 ~ E4 ~ C4 ~
+bass sin C2 ~ ~ ~ ~ ~ ~ ~ E2 ~ ~ ~ ~ ~ ~ ~ G2 ~ ~ ~ ~ ~ ~ ~ E2 ~ ~ ~ ~ ~ ~ ~ C3 ~ ~ ~ ~ ~ ~ ~ G2 ~ ~ ~ ~ ~ ~ ~ E2 ~ ~ ~ ~ ~ ~ ~ C3 ~ ~ ~ ~ ~ ~ ~
+drums nz k . h k s . h . k . h k s . h . k . h k s . h . k . h k s . h . k . h k s . h . k . h k s . h . k . h k s . h . k . h k s . h .
 name=win bpm=120 loop=0
 # Финальный джингл — не зациклен (остановится после проигрыша).
 j sq C5 . E5 . G5 . C6 . G5 E5 C5 .
@@ -109,10 +108,6 @@ __code__
 //   void   SetEntityBlocking(int id, bool solid)
 //   bool   IsEntityBlocking(int id)
 //   void   SetEntitySprite(int id, int textureId)
-//   void   SetEntitySpriteFlip(int id, bool flip) — горизонтальное
-//          зеркалирование спрайта («другой бок» анимации врага);
-//          комбинируется с зеркалом face static-x/static-y по XOR
-//   bool   GetEntitySpriteFlip(int id)
 //   int    NearestEntity(string type, float x, float y, float maxDist)
 //   int[]  NearestEntities(string type, float x, float y, float maxDist)
 //          — все сущности типа type в пределах maxDist, отсортированы
@@ -158,24 +153,6 @@ float animT = -1.0;
 // Остаток перезарядки, сек; выстрел возможен при <= 0.
 float reloadLeft = 0.0;
 
-// Phase 5c-5a: меню и вспышка попадания.
-// Phase 5c-5b: NPC-диалог — нижняя половина экрана затемнена, текст и
-// две кнопки; нажатие кнопки — в консоль, диалог закрывается.
-// Phase 5c-6: пауза (ESC/BTN_SELECT), смерть игрока, опции громкости.
-// Режимы: MODE_MENU (СТАРТ ИГРЫ / ОПЦИИ), MODE_OPTIONS (громкость +
-// НАЗАД), MODE_PLAY (игра), MODE_DIALOG (NPC-диалог), MODE_PAUSE
-// (пауза: ПРОДОЛЖИТЬ / СОХРАНИТЬ / ЗАГРУЗИТЬ / ОПЦИИ), MODE_DEAD
-// (смерть: НАЧАТЬ СНОВА / ЗАГРУЗИТЬ). Выбор в меню/диалоге —
-// клавиши передвижения (BTN_UP/BTN_DOWN), подтверждение — кнопка
-// выстрела (BTN_A); стрелка выбора — спрайт arrow
-// (ascii-атлас 8 из assets/arrow_8x8.txt).
-// Цвета (Sweetie16): основной текст — белый (12), выбранный вариант —
-// жёлтый (4), неактивный — синий (9).
-// AngelScript не знает анонимных enum и фиксированных массивов:
-// режимы — const int, а время жизни вспышки хранится в параметре
-// сущности.
-// Функции меню/диалогов вынесены во фрагмент logic/menus.tsinc
-// (один модуль: глобалы ниже видны там, функции — здесь).
 const int MODE_MENU = 0;
 const int MODE_OPTIONS = 1;
 const int MODE_PLAY = 2;
@@ -197,21 +174,6 @@ float playerHp = 100.0;
 int musicVol = 55;
 int sfxVol = 90;
 
-// Визуальные эффекты (5c-6c): демо для проверки человеком.
-// Верхний свет: переключается L2.
-bool topLightOn = false;
-// Остаточный alpha тинта экрана при получении урона игроком.
-float dmgFlash = 0.0;
-// Красный (Sweetie16 индекс 2: B13E53) — тинт стража при попадании и
-// вспышка урона игрока.
-const int FX_RED_R = 177;
-const int FX_RED_G = 62;
-const int FX_RED_B = 83;
-// Затухание при смерти (5c-6d): спрайт врага гаснет через альфу за это
-// время (таймер — параметр сущности индекс 2), затем RemoveEntity.
-const float DEATH_FADE_TIME = 0.4;
-
-// Шаг 6a: процедурный звук (TDD §9). SFX рендерятся из кода
 // (Instrument/Note/Hit) и запускаются PlaySound(id); id назначаются
 // в init(). 0 — звук недоступен (игра работает без него).
 int sShoot = 0;
@@ -262,9 +224,6 @@ void UpdateExplosions(float dt)
     }
 }
 
-// Кратковременный красный тинт поражённых стражей (5c-6c): таймер —
-// параметр сущности индекс 1 (индекс 0 занят оглушением). Пока таймер
-// активен — тинт сила 1; после истечения — снимается.
 void UpdateGuardTint(float dt)
 {
     int i = 0;
@@ -287,35 +246,6 @@ void UpdateGuardTint(float dt)
     }
 }
 
-// Затухание при смерти (5c-6d): параметр 2 — таймер смерти. Пока активен —
-// fade снижается линейно (спрайт гаснет через альфу, SetEntityFade);
-// по истечении сущность удаляется (RemoveEntity).
-void UpdateDeathFades(float dt)
-{
-    int i = 0;
-    while (i < EntityCount())
-    {
-        int id = EntityIdAt(i);
-        if (GetEntityParam(id, 2) > 0.0)
-        {
-            float t = GetEntityParam(id, 2) - dt;
-            if (t <= 0.0)
-            {
-                RemoveEntity(id);
-                // Индексы сдвинулись: не инкрементить i.
-            }
-            else
-            {
-                SetEntityParam(id, 2, t);
-                SetEntityFade(id, t / DEATH_FADE_TIME);
-                i = i + 1;
-            }
-        }
-        else
-            i = i + 1;
-    }
-}
-
 void startGame()
 {
     LoadLevel("level1");
@@ -325,13 +255,10 @@ void startGame()
     playerHp = 100.0;
     reloadLeft = 0.0;
     animT = -1.0;
-    // Эффекты (5c-6c): сброс тинта кадра и верхнего света.
-    dmgFlash = 0.0;
-    SetScreenTint(0, 0, 0, 0.0);
-    topLightOn = false;
-    SetTopLight(0.0);
     PlayMusic("dungeon");
+
 }
+
 
 // Ключ (TDD §8.4): X (BTN_B) рядом с ключом (< 1.0) — подобрать;
 // X (BTN_B) рядом с дверью (< 1.0) с ключом — открыть. Z (BTN_A) — fire.
@@ -342,29 +269,6 @@ bool hasKey = false;
 
 void init()
 {
-    // scriptmath (Phase 5c-3a): функции стандартного addon'а.
-    Print("math: sqrt(16)=" + (sqrt(16.0) == 4.0 ? "4 OK" : "BAD"));
-    float a = atan2(1.0, 1.0);
-    Print("math: atan2(1,1)=" + (a > 0.785 && a < 0.786 ? "pi/4 OK" : "BAD"));
-
-    // Произвольный тип (Phase 5c-3b): dragon — не пресет, health = 0.
-    // Гвард при hot-reload: dragon уже есть -> не спавним повторно.
-    if (FindFirstType("dragon") == 0)
-    {
-        int dragon = SpawnEntity("dragon", 6.5, 2.5);
-        Print("spawn: dragon " + (dragon > 0 ? "ok" : "fail"));
-    }
-
-    // Barrel: solid — блокирует клетку, но НЕ стена для LOS/рейкаста.
-    int barrel = FindFirstType("barrel");
-    if (barrel > 0)
-        SetEntityBlocking(barrel, true);
-
-    // Запросы мира (Phase 5c-3d).
-    Print("world: IsWallAt(0,0)=" + (IsWallAt(0, 0) ? "wall" : "floor"));
-    Print("world: IsCellPassable(1,1)=" + (IsCellPassable(1, 1) ? "yes" : "no"));
-
-    // Шаг 6a: звук (TDD §9). Инструменты и сэмплы рендерятся из кода;
     // PlayMusic запускает музыку меню. Все id могут быть 0 — игра
     // работает без звука.
     int iSq = Instrument(WAVE_SQUARE, 0.005, 0.06, 0.35, 0.05);
@@ -377,17 +281,11 @@ void init()
     sMenu = Note(iSq, A4, 0.03);
     sSelect = Note(iSq, E5, 0.06);
     PlayMusic("menu");
-    // Пожалей мои уши
-    SetMasterVolume(0.01);
-    // Громкости по каналам (Phase 5c-6): стартовые значения опций.
+    SetMasterVolume(0.5);
     SetMusicVolume(musicVol / 100.0);
     SetSfxVolume(sfxVol / 100.0);
 }
 
-// Инициализация уровня (Phase 5c-6a): движок вызывает её после каждой
-// успешной загрузки уровня, включая стартовый. Там живёт разовая
-// настройка мира (HP врагов, блокировки, состояние AI), а не пофреймовая
-// логика.
 void onLevelLoaded()
 {
     // HP стражей задаётся в логике (declarative presets не дают HP): при
@@ -403,8 +301,8 @@ void onLevelLoaded()
     }
     // Эффекты (5c-6c): дымка (тёмно-синяя, Sweetie16 8) и виньетка —
     // разово на каждый уровень (состояние рендера сохраняется).
-    SetFog(PaletteColor(8), 10.0);
-    SetVignette(0.45);
+    SetFog(PaletteColor(16), 4.0);
+    SetVignette(0.2);
 }
 
 void update(float dt)
@@ -455,17 +353,6 @@ void update(float dt)
         reloadLeft = 0.0;
     animT = animT + dt;
 
-    // Эффекты (5c-6c): L1 — тряска экрана, R1 — вкл/выкл верхний свет
-    // (в наборе из 12 кнопок плечевых только L1/R1).
-    if (IsButtonPressed(BTN_L1))
-        AddScreenShake(4.0);
-    if (IsButtonPressed(BTN_R1))
-    {
-        topLightOn = !topLightOn;
-        SetTopLight(topLightOn ? 0.7 : 0.0);
-        Print("top light: " + (topLightOn ? "on" : "off"));
-    }
-
     if (IsButtonDown(BTN_UP))
         MoveForward(MOVE_SPEED * dt);
     if (IsButtonDown(BTN_DOWN))
@@ -481,19 +368,12 @@ void update(float dt)
     // AI врагов (фрагмент logic/enemies.tsinc).
     UpdateGuards(dt, px, py);
 
-    // Кратковременный тинт поражённых стражей (5c-6c): таймер — параметр 1.
     UpdateGuardTint(dt);
-
-    // Затухание при смерти (5c-6d): таймер — параметр 2.
-    UpdateDeathFades(dt);
 
     // Урон стражей игроку (Phase 5c-6): страж в пределах дистанции
     // атаки (NearestEntity maxDist 1.0 >= 0.9) наносит GUARD_DPS/с;
     // playerHp <= 0 — меню смерти (MODE_DEAD).
     int agg = NearestEntity("guard", px, py, 1.0);
-    // Умирающий страж (5c-6d, параметр 2 > 0) уже не атакует.
-    if (agg > 0 && GetEntityParam(agg, 2) > 0.0)
-        agg = 0;
     if (agg > 0)
     {
         playerHp = playerHp - GUARD_DPS * dt;
@@ -505,16 +385,6 @@ void update(float dt)
             PlayMusic("dead");
         }
     }
-
-    // Тинт экрана при получении урона (5c-6c): пока страж атакует —
-    // красный tint alpha 0.35; после прекращения атаки затухает
-    // (~0.25 с). Вызывается каждый кадр — при alpha 0 кадр не меняется.
-    dmgFlash = dmgFlash - dt * 1.5;
-    if (dmgFlash < 0.0)
-        dmgFlash = 0.0;
-    if (agg > 0)
-        dmgFlash = 0.35;
-    SetScreenTint(FX_RED_R, FX_RED_G, FX_RED_B, dmgFlash);
 
     // Действия на нажатии (rising edge): X (BTN_B) — use, Z (BTN_A) — fire.
     if (IsButtonPressed(BTN_B))
@@ -531,7 +401,6 @@ void update(float dt)
             float ddy = py - ny;
             if (ddx * ddx + ddy * ddy < 1.0)
             {
-                PlaySound(sSelect);
                 mode = MODE_DIALOG;
                 dialogSel = 0;
                 return;
@@ -541,7 +410,7 @@ void update(float dt)
         // Подбор ключа: X рядом с ключом (< 1.0).
         if (!hasKey)
         {
-            int key = FindFirstType("key");
+            int key = NearestEntity("key", px, py, 5.0);
             if (key > 0)
             {
                 float kx, ky;
@@ -559,8 +428,8 @@ void update(float dt)
         }
 
         // Открытие двери: X рядом с дверью (< 1.0) при наличии ключа.
-        int door = FindFirstType("door");
-        if (door > 0 && hasKey && GetEntityDoorState(door) < 0.5)
+        int door = NearestEntity("door", px, py, 5.0);
+        if (door > 0 && GetEntityDoorState(door) < 0.5)
         {
             float ddx, ddy;
             GetEntityPos(door, ddx, ddy);
@@ -577,9 +446,7 @@ void update(float dt)
 
     // Fire (BTN_A): конус |angleDiff| < FIRE_CONE рад + HasLineOfSight,
     // урон FIRE_DAMAGE. Один выстрел — одна цель: после RemoveEntity
-    // индексы сущностей сдвигаются. Phase 5c-5: выстрел возможен только
-    // при reloadLeft <= 0; при выстреле — кулдаун RELOAD_TIME и запуск
-    // анимации атаки (animT = 0), независимо от попадания.
+    // индексы сущностей сдвигаются.
     if (IsButtonPressed(BTN_A) && reloadLeft <= 0.0)
     {
         reloadLeft = RELOAD_TIME;
@@ -591,14 +458,8 @@ void update(float dt)
         while (i < n)
         {
             int id = EntityIdAt(i);
-            // Умирающий (5c-6d, параметр 2 > 0) — уже не цель.
-            if (GetEntityParam(id, 2) > 0.0)
-            {
-                i = i + 1;
-                continue;
-            }
             string type = GetEntityType(id);
-            if (type == "guard" || type == "dragon")
+            if (type == "guard" || type == "door")
             {
                 float ex, ey;
                 GetEntityPos(id, ex, ey);
@@ -612,24 +473,13 @@ void update(float dt)
                 {
                     // Вспышка попадания (Phase 5c-5a): 2 кадра, ~0.2 с.
                     SpawnExplosion(ex, ey);
-                    // Оглушение (Phase 5c-5): враг замирает на время
-                    // explosion-анимации (~0.2 с). Параметр сущности
-                    // индекс 0 — только у врагов (у explosion занят
-                    // временем жизни).
+                    SetEntityTint(id, 177, 20, 20, 0.7);
                     SetEntityParam(id, 0, 0.2);
-                    // Кратковременный красный тинт (5c-6c): ~0.3 с,
-                    // снимается UpdateGuardTint по таймеру (параметр 1).
-                    SetEntityTint(id, FX_RED_R, FX_RED_G, FX_RED_B, 1.0);
-                    SetEntityParam(id, 1, 0.3);
+                    SetEntityParam(id, 1, 0.2);
                     int hp = GetEntityHealth(id) - FIRE_DAMAGE;
                     if (hp <= 0)
                     {
-                        // Смерть (5c-6d): спрайт гаснет через альфу за
-                        // DEATH_FADE_TIME с (таймер — параметр 2), затем
-                        // RemoveEntity в UpdateDeathFades.
-                        SetEntityHealth(id, 0);
-                        SetEntityFade(id, 1.0);
-                        SetEntityParam(id, 2, DEATH_FADE_TIME);
+                        RemoveEntity(id);
                         Print(type + " destroyed");
                         PlaySound(sHit);
                     }
@@ -651,17 +501,6 @@ void update(float dt)
     CheckLevelExit(px, py);
 }
 
-// HUD (TDD §3.3): draw() — текст и прямоугольники поверх мира.
-// Вызывается хостом каждый кадр после RenderWorld, в тот же буфер.
-// Текст — UTF-8: кириллица рисуется встроенным шрифтом (TDD §8.6).
-//
-// Phase 5c-5a: в режимах меню поверх мира — тёмная подложка, заголовок
-// и пункты со стрелкой выбора (спрайт arrow, AtlasTile("arrow", 1)).
-
-// Рисунок и обновление всех меню/диалогов — во фрагменте
-// logic/menus.tsinc (DrawMenuItem, DrawSlider, drawMenu, drawOptions,
-// drawPause, drawDead, drawDialog, updateMenu, updateOptions,
-// updatePause, updateDead, updateDialog, restartGame).
 
 void draw()
 {
@@ -704,8 +543,6 @@ void draw()
     // Текущий уровень (Phase 5c-4): GetLevelName().
     DrawText("УРОВЕНЬ: " + (GetLevelName() == "" ? "нет" : GetLevelName()),
              4, 50, PaletteColor(13));
-    // Эффекты (5c-6c): подсказка по кнопкам (дефолт: Q = L1, E = R1).
-    DrawText("L1: тряска  R1: свет", 4, 60, PaletteColor(12));
 
     // Оружие (Phase 5c-5): спрайт 16x16, масштаб 2, по центру низа
     // экрана (320x200). В простое — кадр 1; при выстреле — 6 кадров

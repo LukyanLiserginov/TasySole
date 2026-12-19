@@ -1,4 +1,4 @@
-# TasySole
+﻿# TasySole
 
 Пиксельный движок-картриджный симулятор: игра задаётся не только кодом, но и
 контентом в формате `.tsrc` (атласы, уровни, логика AngelScript). Движок читает
@@ -11,11 +11,15 @@
 ├── src/            ядро движка (C++17)
 ├── tests/          headless-тесты ядра (ctest)
 ├── tools/          dev-инструменты (источники; бинарники не коммитятся)
-├── cartridge/      игровой картридж — единый источник для desktop и web
-│   ├── main.tsrc   корневой файл: meta, __atlases__, __levels__, __code__
-│   ├── atlases/    PNG + .tsinc фрагменты атласов
-│   ├── levels/     .tslvl уровни
-│   └── logic/      .tsinc фрагменты логики (AngelScript)
+
+├── cartridges/    каталог с подпапками картриджей (единый источник для desktop и web)
+│   ├── Minimal/    минимальный ASCII-картридж (только main.tsrc)
+│   ├── AtlasPNG/   комната из тайлов PNG-атласа (atlas.png + main.tsrc)
+│   ├── RPG/        полный демо-картридж: meta, __atlases__, __levels__, __code__
+│   │   ├── atlases/world.tsinc   именованные атласы (ascii)
+│   │   ├── levels/               .tslvl уровни
+│   │   └── logic/                .tsinc фрагменты логики (AngelScript)
+│   └── Test/       локальный тестовый картридж — НЕ в репозитории (см. .gitignore)
 ├── web/shell.html  шаблон оболочки страницы для Emscripten-сборки
 ├── docs/           документация (TDD, планы, сборка веб)
 ├── third_party/    angelscript, miniz, stb, SDL2 (vendored исходники)
@@ -44,8 +48,8 @@ emcmake -S . -B build-web -G Ninja -DTASYSOLE_CARTRIDGE_DIR=<папка карт
 cmake --build build-web
 ```
 
-По умолчанию используется `cartridge/` из корня репозитория — тот же картридж, что и для desktop.
-Для другого картриджа просто задайте `TASYSOLE_CARTRIDGE_DIR`.
+По умолчанию используется `cartridges/Minimal` — минимальный ASCII-картридж (тот же картридж, что и для desktop).
+Для другого картриджа просто задайте `TASYSOLE_CARTRIDGE_DIR=<подпапка>`.
 
 ## Скриншоты
 
@@ -58,8 +62,9 @@ cmake --build build-web
 ## Тесты
 
 Headless-тесты ядра без SDL; запуск через `ctest` после сборки desktop.
-Тесты используют PNG атлас из `cartridge/atlases/atlas.png`.
+Тесты используют PNG атлас из `cartridges/AtlasPNG/atlas.png`; check_sprites / test_tsrc / test_sandbox запускаются на `cartridges/RPG/main.tsrc`.
 
 ## Лицензия
 
 MIT — см. [LICENSE](LICENSE).
+

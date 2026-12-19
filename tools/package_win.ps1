@@ -1,24 +1,31 @@
-# Build desktop Windows dist for TasySole.
-# Copies exe + cartridge/ + SDL2.dll next to each other into dist\tasysole-win and packs a zip.
+Ôªø# Build desktop Windows dist for TasySole.
+# Copies exe + selected cartridge subfolder + SDL2.dll next to each other into
+# dist\tasysole-win and packs a zip.
 param(
     [string]$BuildDir = "build-static",
     [string]$Config   = "Release",
-    [string]$OutDir   = "dist\tasysole-win"
+    [string]$OutDir   = "dist\tasysole-win",
+    [string]$CartridgeDir = "cartridges\Minimal"
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $bin  = Join-Path $root "$BuildDir\$Config"
 if (-not (Test-Path (Join-Path $bin 'tasysole.exe'))) { throw "tasysole.exe not found in $bin - build first." }
 
+$cart = Join-Path $root $CartridgeDir
+if (-not (Test-Path (Join-Path $cart 'main.tsrc'))) { throw "main.tsrc not found in $cart - check -CartridgeDir." }
+
 if (Test-Path $OutDir) { Remove-Item $OutDir -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
 Copy-Item (Join-Path $bin 'tasysole.exe')            $OutDir
-# ≈‰ËÌ˚È Í‡ÚË‰Ê ËÁ cartridge/ (main.tsrc + atlases/ + levels/ + logic/).
-Copy-Item (Join-Path $root 'cartridge\main.tsrc')     $OutDir
-Copy-Item (Join-Path $root 'cartridge\atlases')       (Join-Path $OutDir 'atlases') -Recurse
-Copy-Item (Join-Path $root 'cartridge\levels')        (Join-Path $OutDir 'levels')  -Recurse
-Copy-Item (Join-Path $root 'cartridge\logic')         (Join-Path $OutDir 'logic')   -Recurse
+# –ö–∞—Ä—Ç—Ä–∏–¥–∂: main.tsrc + PNG –≤ –∫–æ—Ä–Ω–µ –∫–∞—Ç–∞–ª–æ–≥–∞ + atlases/levels/logic, –µ—Å–ª–∏ –µ—Å—Ç—å.
+Copy-Item (Join-Path $cart 'main.tsrc')              $OutDir
+Get-ChildItem $cart -Filter *.png -File | ForEach-Object { Copy-Item $_.FullName $OutDir }
+foreach ($sub in @('atlases', 'levels', 'logic')) {
+    $dir = Join-Path $cart $sub
+    if (Test-Path $dir) { Copy-Item $dir (Join-Path $OutDir $sub) -Recurse }
+}
 Copy-Item (Join-Path $bin 'SDL2.dll')  $OutDir -ErrorAction Stop
 
 # No runtime DLLs needed: exe links CRT statically; SDL2.dll imports only system Windows DLLs.
